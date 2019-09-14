@@ -23,7 +23,7 @@
 class Logistra_Robots_Backend
 {
     private static $logistra_backend_url_prod = "https://backend.logistra.wildrobot.app"; // todo: Fix for prod
-    private static $logistra_backend_url_docker = "http://422a0945.ngrok.io"; // Use ngrok if you are running the server on localhost
+    private static $logistra_backend_url_docker = "http://d2f69e0a.ngrok.io"; // Use ngrok if you are running the server on localhost
     private static $logistra_backend_url_test = "http://localhost:3000";
     private static $endpoint_service_partner = '/service_partners';
     private static $endpoint_consignments = '/consignments';

@@ -1,10 +1,12 @@
-=== Logistra Freight Integration for Woocommerce by WildRobot  ===
+=== Freight Integration for Woocommerce & Logistra Cargonizer by WildRobot  ===
 Contributors: robertosnap
 Donate link: https://wildrobot.app/logistra
-Tags: comments, spam
-Requires at least: 3.0.1
-Tested up to: 3.4
-Stable tag: 4.3
+Tags: Cargonizer, Logistra, WildRobot, Frakt, Fraktguide, Bring, Postnord, Posten, helthjem, DHL Express, Schenker, Nor Lines, Ramberg Transport, Toten Transport
+Requires at least: 5.1
+Tested up to: 5.2.2
+Stable tag: 5.2
+WC requires at least: 3.0.0
+WC tested up to: 3.7.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -49,8 +51,13 @@ I will update here with frequently asked questions.
 
 == Changelog ==
 
-= 1.0 =
-* Release
+= 1.1.1 =
+* Fixed some translations.
+
+= 1.1.0 =
+* Release - started changelog
+
+
 
 == Dokumentasjon ==
 

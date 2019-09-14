@@ -161,7 +161,7 @@ class Ajax
         if (!update_option('logistra-robots-apikey', $value, '', false)) {
             wp_send_json_success(array(
                 'value' => $value,
-                'message' => "API nøkkel oppdatert. Ingen endring."
+                'message' => "API nøkkel oppdatert."
             ));
         }
         // Since we are actually updateing the API key to something else we should clear some options. 

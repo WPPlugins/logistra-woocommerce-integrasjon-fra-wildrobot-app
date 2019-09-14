@@ -146,13 +146,13 @@ class Logistra_Robots_Order
                                 (object) array(
                                     '_attributes' => array(
                                         'name' => 'provider',
-                                        'value' => "Wild Robot Logistra Woocommerce",
+                                        'value' => "WildRobot.app",
                                     )
                                 ),
                                 (object) array(
                                     '_attributes' => array(
                                         'name' => 'provider-email',
-                                        'value' => "robeortosnap@pm.me",
+                                        'value' => "bipbop@wildrobot.app",
                                     )
                                 )
                             ),
@@ -169,6 +169,8 @@ class Logistra_Robots_Order
                                 "phone"    => esc_html($this->order->billing_phone),
                                 "mobile"   => esc_html($this->order->billing_phone),
                                 "email"    => esc_html($this->order->billing_email),
+                                "contact-person"    => esc_html($this->order->get_formatted_shipping_full_name()),
+                                "address2"    => esc_html($this->order->shipping_address_2),
                             ),
                         ),
                         "items"      => array(

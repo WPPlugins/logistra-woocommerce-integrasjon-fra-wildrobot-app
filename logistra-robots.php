@@ -13,16 +13,20 @@
  * @package           Logistra_Robots
  *
  * @wordpress-plugin
- * Plugin Name:       WildRobot Freight Integration for Woocommerce & Logistra
+ * Plugin Name:       Freight Integration for Woocommerce & Logistra Cargonizer by WildRobot
  * Plugin URI:        https://logistra.wildrobot.app
  * Description:       Integration between WooCommerce and Logistra Cargonizer - Freight administration made easy!
- * Version:           1.0.4
+ * Version:           1.1.0
  * Author:            Robertosnap
- * Author URI:        https://wildrobot.app
+ * Author URI:        https://wildrobot.app/logistra
  * License:           GPL-2.0+
  * License URI:       http://www.gnu.org/licenses/gpl-2.0.txt
  * Text Domain:       logistra-robots
  * Domain Path:       /languages
+ * Requires at least: 5.1
+ * ested up to: 5.2.2
+ * WC requires at least: 3.0.0
+ * WC tested up to: 3.7.0
  */
 
 // If this file is called directly, abort.

@@ -306,8 +306,8 @@ class Logistra_Robots_Admin
                 'selectedTransferMethod' => get_option('logistra-robots-selected-transfer-method', null),
                 'selectedTransferTime' => get_option('logistra-robots-selected-transfer-time',  null),
                 'selectedPrinterText' => __('Printer', 'logistra-robots'),
-                'selectedPrinterTimeText' => __('Print 🖨', 'logistra-robots'),
-                'selectedTransferTimeText' => __('Overføring 🚛', 'logistra-robots'),
+                'selectedPrinterTimeText' => __('Print tidspunk 🖨', 'logistra-robots'),
+                'selectedTransferTimeText' => __('Overføring tidspunk 🚛', 'logistra-robots'),
                 'billingEmail' => __('Epost', 'logistra-robots'),
                 'billingEmailPlaceholder' => __('Registrer ...', 'logistra-robots'),
                 'woocommerceEmail' => get_option('admin_email'),
@@ -320,6 +320,8 @@ class Logistra_Robots_Admin
                 'chooseNewSender' => __("Din tidligere avsender %WEBSHOP_SENDER% er ikke lenger en del av dine valg på denne API nøkkel. Vennligst velg en ny avsender.", 'logistra-robots'),
                 'overrideTransportProductTip' => __("Overstyr transport produkt for denne ordren.", 'logistra-robots'),
                 'overrideTransportProductMessage' => __("Overstyrer transport produkt for denne ordren.", 'logistra-robots'),
+                'choosePrinter' => __("-- Velg en printer --", 'logistra-robots'),
+                'noPrinterFound' => __("-- Fant ingen printer, kontakt Logistra --", 'logistra-robots'),
             )
         );
     }
