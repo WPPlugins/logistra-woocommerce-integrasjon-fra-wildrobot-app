@@ -44,7 +44,8 @@ I will update here with frequently asked questions.
 == Screenshots ==
 
 1. First
-2. Second
+2. Seconds 
+
 
 == Changelog ==
 
