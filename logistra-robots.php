@@ -1,0 +1,99 @@
+<?php
+
+/**
+ * The plugin bootstrap file
+ *
+ * This file is read by WordPress to generate the plugin information in the plugin
+ * admin area. This file also includes all of the dependencies used by the plugin,
+ * registers the activation and deactivation functions, and defines a function
+ * that starts the plugin.
+ *
+ * @link              https://wildrobot.app/logistra
+ * @since             1.0.0
+ * @package           Logistra_Robots
+ *
+ * @wordpress-plugin
+ * Plugin Name:       WildRobot Freight Integration for Woocommerce & Logistra
+ * Plugin URI:        https://logistra.wildrobot.app
+ * Description:       Integration between WooCommerce and Logistra Cargonizer - Freight administration made easy!
+ * Version:           1.0.2
+ * Author:            Robertosnap
+ * Author URI:        https://wildrobot.app
+ * License:           GPL-2.0+
+ * License URI:       http://www.gnu.org/licenses/gpl-2.0.txt
+ * Text Domain:       logistra-robots
+ * Domain Path:       /languages
+ */
+
+// If this file is called directly, abort.
+if (!defined('WPINC')) {
+	die;
+}
+
+/**
+ * Currently plugin version.
+ * Start at version 1.0.0 and use SemVer - https://semver.org
+ * Rename this for your plugin and update it as you release new versions.
+ */
+define('LOGISTRA_ROBOTS_PLUGIN_VERSION', '1.0.2');
+
+
+/**
+ * The code that runs during plugin activation.
+ * This action is documented in includes/class-logistra-robots-activator.php
+ */
+function activate_logistra_robots()
+{
+	require_once plugin_dir_path(__FILE__) . 'includes/class-logistra-robots-activator.php';
+	Logistra_Robots_Activator::activate();
+}
+
+/**
+ * The code that runs during plugin deactivation.
+ * This action is documented in includes/class-logistra-robots-deactivator.php
+ */
+function deactivate_logistra_robots()
+{
+	require_once plugin_dir_path(__FILE__) . 'includes/class-logistra-robots-deactivator.php';
+	Logistra_Robots_Deactivator::deactivate();
+}
+
+register_activation_hook(__FILE__, 'activate_logistra_robots');
+register_deactivation_hook(__FILE__, 'deactivate_logistra_robots');
+
+/**
+ * The core plugin class that is used to define internationalization,
+ * admin-specific hooks, and public-facing site hooks.
+ */
+require plugin_dir_path(__FILE__) . 'includes/class-logistra-robots.php';
+
+/**
+ * Begins execution of the plugin.
+ *
+ * Since everything within the plugin is registered via hooks,
+ * then kicking off the plugin from this point in the file does
+ * not affect the page life cycle.
+ *
+ * @since    1.0.0
+ */
+function run_logistra_robots()
+{
+	/* Check if woocommerce is active */
+	if (!in_array('woocommerce/woocommerce.php', apply_filters('active_plugins', get_option('active_plugins')))) {
+		add_action('admin_notices', function () {
+			$class = 'notice notice-error';
+			$message = __('Du må aktivere Woocommerce for å bruke Logistra integrasjonen.', 'logistra-robots');
+
+			printf('<div class="%1$s"><p>%2$s</p></div>', esc_attr($class), esc_html($message));
+		});
+		add_action('admin_init', function () {
+			deactivate_plugins(plugin_basename(__FILE__), true);
+		});
+		return;
+	}
+	// 
+
+	$plugin = new Logistra_Robots();
+	$plugin->run();
+}
+run_logistra_robots();
