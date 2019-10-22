@@ -122,8 +122,11 @@ class Logistra_Robots_Public
 		// Vue cli outputs files different when running watch and building. Use path to check for file and URL to enqueue
 		if (file_exists(plugin_dir_path(__FILE__) . 'partials/vue/app.js')) {
 			$appjs = plugin_dir_url(__FILE__) . 'partials/vue/app.js';
-		} else if (file_exists(plugin_dir_path(__FILE__) . 'partials/vue/js/app.js')) {
-			$appjs = plugin_dir_url(__FILE__) . 'partials/vue/js/app.js';
+		} else if (!empty(glob(plugin_dir_path(__FILE__) . 'partials/vue/js/app*.js'))) {
+			$full_path = glob(plugin_dir_path(__FILE__) . 'partials/vue/js/app*.js')[0];
+			$app_pos = strpos($full_path, "app.");
+			$file_name = substr($full_path, $app_pos);
+			$appjs = plugin_dir_url(__FILE__) . 'partials/vue/js/' . $file_name;
 		} else {
 			var_dump("Cannot get JS files");
 		}

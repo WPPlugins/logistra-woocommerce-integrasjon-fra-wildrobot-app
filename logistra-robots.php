@@ -16,7 +16,7 @@
  * Plugin Name:       Freight Integration for Woocommerce & Logistra Cargonizer by WildRobot
  * Plugin URI:        https://logistra.wildrobot.app
  * Description:       Integration between WooCommerce and Logistra Cargonizer - Freight administration made easy!
- * Version:           1.1.0
+ * Version:           1.1.9
  * Author:            Robertosnap
  * Author URI:        https://wildrobot.app/logistra
  * License:           GPL-2.0+
@@ -94,6 +94,35 @@ function run_logistra_robots()
 			deactivate_plugins(plugin_basename(__FILE__), true);
 		});
 		return;
+	}
+	// Maybe show notice adjust settings
+	if (get_option('logistra-robots-apikey', null) === null || get_option('logistra-robots-apikey', null) === "") {
+		add_action('admin_notices', function () {
+			$class = 'notice notice-warning';
+			$message = __('Du må konfigurere Logistra Cargonizer. ', 'logistra-robots');
+			$url = admin_url("admin.php?page=wc-settings&tab=logistra_robots_tab");
+			$link_text = __('Trykk her. ', 'logistra-robots');
+
+			printf('<div class="%1$s"><p>%2$s <a href="%3$s">%4$s</a></p></div>', esc_attr($class), esc_html($message), esc_url($url), esc_html($link_text));
+		});
+	} else if (get_option('logistra-robots-senderid', null) === null || get_option('logistra-robots-senderid', null) === "") {
+		add_action('admin_notices', function () {
+			$class = 'notice notice-warning';
+			$message = __('Du må velge en avsender for dine transporter med Logistra Cargonizer. ', 'logistra-robots');
+			$url = admin_url("admin.php?page=wc-settings&tab=logistra_robots_tab");
+			$link_text = __('Trykk her. ', 'logistra-robots');
+
+			printf('<div class="%1$s"><p>%2$s <a href="%3$s">%4$s</a></p></div>', esc_attr($class), esc_html($message), esc_url($url), esc_html($link_text));
+		});
+	} else if (get_option('logistra-robots-printer-default', null) === null || get_option('logistra-robots-printer-default', null) === "") {
+		add_action('admin_notices', function () {
+			$class = 'notice notice-warning';
+			$message = __('Du må velge en standard etikette skriver. ', 'logistra-robots');
+			$url = admin_url("admin.php?page=wc-settings&tab=logistra_robots_tab");
+			$link_text = __('Trykk her. ', 'logistra-robots');
+
+			printf('<div class="%1$s"><p>%2$s <a href="%3$s">%4$s</a></p></div>', esc_attr($class), esc_html($message), esc_url($url), esc_html($link_text));
+		});
 	}
 	// 
 

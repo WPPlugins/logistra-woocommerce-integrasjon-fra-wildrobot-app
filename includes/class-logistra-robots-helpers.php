@@ -97,6 +97,89 @@ class Logistra_Robots_Helpers
         return $bestMatch;
     }
 
+    public static function check_required_options($orderId, $check_transport_product = null)
+    {
+        $message = "";
+        $error = false;
+
+        if (get_option('logistra-robots-apikey', null) === null || get_option('logistra-robots-apikey', null) === "" || get_option('logistra-robots-apikey', null) === "null") {
+            $message .= __('Vennligst sett API nøkkel før du sender ordre. ');
+            $error = true;
+        }
+        if (get_option('logistra-robots-senderid', null) === null || get_option('logistra-robots-senderid', null) === "" || get_option('logistra-robots-senderid', null) === "null") {
+            $message .= __('Vennligst sett avsender før du sender ordre. ');
+            $error = true;
+        }
+        // if (get_option('logistra-robots-printer-default', null) === null || get_option('logistra-robots-printer-default', null) === "" || get_option('logistra-robots-printer-default', null) === "null") {
+        //     $message .= __('Vennligst sett standard etiketteskriver før du sender ordre. ');
+        //     $error = true;
+        // }
+
+        // Maybe check transport product for order
+        if ($check_transport_product === null) {
+            $order = wc_get_order($orderId);
+            foreach ($order->get_shipping_methods() as $shp) {
+                $shipping  = self::get_method_and_instance_from_shipping_method($shp);
+                $transport_product = self::get_transport_product_for_shipping_method($shipping['method_id'], $shipping['instance_id']);
+                if ($transport_product === null || $transport_product === "" || $transport_product === "null") {
+                    $message .= __('Frakmetoden til denne ordren har ingen transport produkt fra Logistra Cargonizer.');
+                    $error = true;
+                }
+            }
+        }
+
+        return array(
+            'message' => $message,
+            'error' => $error,
+        );
+    }
+
+    public static function clear_all_options()
+    {
+        update_option('logistra-robots-senderid', null, '', false);
+        update_option('logistra-robots-senders', null, '', false);
+        update_option('logistra-robots-sender-name', null, '', false);
+        update_option('logistra-robots-printer-default', null, '', false);
+        update_option('logistra-robots-transport-agreements', null, '', false);
+        update_option('logistra-robots-transport-agreements-hash', null, '', false);
+        self::clear_all_shipping_method_relations();
+    }
+
+    public static function clear_all_shipping_method_relations()
+    {
+        // Clear all options for shipping methods
+        if (wc_shipping_enabled()) {
+            // New version of woocommerce shipping methods
+            $shpping_zones = new WC_Shipping_Zones;
+            $zones = $shpping_zones::get_zones();
+            if (!empty($zones)) {
+                foreach ($zones as $zone) {
+                    foreach ($zone['shipping_methods'] as $shipping_method) {
+                        update_option('logistra-robots-shipping-relation-' . $shipping_method->id . ':' . $shipping_method->instance_id, null, '', false);
+                        update_option('logistra-robots-shipping-relation-transport-agreement-' . $shipping_method->id . ':' . $shipping_method->instance_id, null, '', false);
+                        update_option('logistra-robots-shipping-relation-services-' . $shipping_method->id . ':' . $shipping_method->instance_id, null, '', false);
+                        update_option('logistra-robots-shipping-relation-selected-printer-' . $shipping_method->id . ':' . $shipping_method->instance_id, null, '', false);
+                        update_option('logistra-robots-shipping-relation-selected-print-time-' . $shipping_method->id . ':' . $shipping_method->instance_id, null, '', false);
+                        update_option('logistra-robots-shipping-relation-selected-transfer-time-' . $shipping_method->id . ':' . $shipping_method->instance_id, null, '', false);
+                    }
+                }
+            }
+        } else {
+            // Old version of shipping method
+            $shipping_methods = WC()->shipping->load_shipping_methods();
+            foreach ($shipping_methods as $shipping_method) {
+                if (isset($shipping_method->enabled) && 'yes' === $shipping_method->enabled) {
+                    get_option('logistra-robots-shipping-relation-' . $shipping_method->id, null, '', false);
+                    get_option('logistra-robots-shipping-relation-transport-agreement-' . $shipping_method->id, null, '', false);
+                    get_option('logistra-robots-shipping-relation-services-' . $shipping_method->id, null, '', false);
+                    get_option('logistra-robots-shipping-relation-selected-printer-' . $shipping_method->id, null, '', false);
+                    get_option('logistra-robots-shipping-relation-selected-print-time-' . $shipping_method->id, null, '', false);
+                    get_option('logistra-robots-shipping-relation-selected-transfer-time-' . $shipping_method->id, null, '', false);
+                }
+            }
+        };
+    }
+
     public static function get_closest_pickuppoint($shp, $country, $postcode)
     {
         return self::get_pickuppoints($shp, $country, $postcode)[0];
@@ -114,25 +197,25 @@ class Logistra_Robots_Helpers
         $transportProduct = self::get_transport_product_for_shipping_method($shipping_method_id, $shipping_method_instance_id);
         $pos = strpos($transportProduct, '_');
         $carrier  = substr($transportProduct, 0, $pos);
-        return $carrier;
+        return $carrier === "" ? null : $carrier;
     }
 
     public static function get_transport_agreement_id_for_shipping_method($shipping_method_id, $shipping_method_instance_id)
     {
         $option = get_option('logistra-robots-shipping-relation-transport-agreement-' . $shipping_method_id . ':' . $shipping_method_instance_id, null);
-        return $option;
+        return $option === "" ? null : $option;
     }
 
     public static function get_transport_product_id_for_shipping_method($shipping_method_id, $shipping_method_instance_id)
     {
         $option = get_option('logistra-robots-shipping-relation-product-id-' . $shipping_method_id . ':' . $shipping_method_instance_id, null);
-        return $option;
+        return $option === "" ? null : $option;
     }
 
     public static function get_transport_product_for_shipping_method($shipping_method_id, $shipping_method_instance_id)
     {
         $option = get_option('logistra-robots-shipping-relation-' . $shipping_method_id . ':' . $shipping_method_instance_id, null);
-        return $option;
+        return $option === "" ? null : $option;
     }
 
     public static function get_transport_services_for_shipping_method($shipping_method_id, $shipping_method_instance_id)
@@ -144,19 +227,19 @@ class Logistra_Robots_Helpers
     public static function get_printer_selected_for_shipping_method($shipping_method_id, $shipping_method_instance_id)
     {
         $option = get_option('logistra-robots-shipping-relation-selected-printer-' . $shipping_method_id . ':' . $shipping_method_instance_id, null);
-        return $option;
+        return $option === "" ? null : $option;
     }
 
     public static function get_print_time_for_shipping_method($shipping_method_id, $shipping_method_instance_id)
     {
         $option = get_option('logistra-robots-shipping-relation-selected-print-time-' . $shipping_method_id . ':' . $shipping_method_instance_id, null);
-        return $option;
+        return $option === "" ? null : $option;
     }
 
     public static function get_transfer_time_for_shipping_method($shipping_method_id, $shipping_method_instance_id)
     {
         $option = get_option('logistra-robots-shipping-relation-selected-transfer-time-' . $shipping_method_id . ':' . $shipping_method_instance_id, null);
-        return $option;
+        return $option === "" ? null : $option;
     }
 }
 Logistra_Robots_Helpers::init();

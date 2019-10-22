@@ -73,22 +73,45 @@ class Logistra_Robots_Admin
         add_filter('woocommerce_email_order_meta_fields', array($this, 'display_tracking_in_email'), 10, 3);
 
         // Add box on edit order screen
-        add_action('add_meta_boxes_shop_order', array($this, 'robots_logistra_box_edit_order_screen'));
+        add_action('add_meta_boxes_shop_order', array($this, 'robots_logistra_box_send'));
+        add_action('add_meta_boxes_shop_order', array($this, 'robots_logistra_box_return'));
     }
 
-    public function robots_logistra_box_edit_order_screen()
+    public function robots_logistra_box_send()
     {
         add_meta_box(
-            'logistra_robots',
-            'Logistra',
-            array($this, 'robots_logistra_box_content'),
+            'logistra_robots_send',
+            __('Frakt', 'logistra-robots'),
+            array($this, 'robots_logistra_box_content_send'),
             'shop_order',
             'side',
             'high'
         );
     }
 
-    public function robots_logistra_box_content()
+       public function robots_logistra_box_return()
+    {
+        add_meta_box(
+            'logistra_robots_return',
+            __('Retur', 'logistra-robots'),
+            array($this, 'robots_logistra_box_content_return'),
+            'shop_order',
+            'side',
+            'high'
+        );
+    }
+
+    public function robots_logistra_box_content_send()
+    {
+        $order_id = intval($_GET['post']);
+
+        // To show if order has been sent
+        $sent = (get_post_meta($order_id, 'logistra-robots-sent', true) == 'yes') ? "true" : "false";
+
+        echo "<div class='logistra-robots-send-order' data-id=" . $order_id . " data-sent=" . $sent . "></div>";
+    }
+
+     public function robots_logistra_box_content_return()
     {
         $order_id = intval($_GET['post']);
 
@@ -96,14 +119,13 @@ class Logistra_Robots_Admin
         $sent = (get_post_meta($order_id, 'logistra-robots-sent', true) == 'yes') ? "true" : "false";
 
         echo "<div class='logistra-robots-return-order' data-id=" . $order_id . " data-sent=" . $sent . "></div>";
-        echo "<div class='logistra-robots-send-order' data-id=" . $order_id . " data-sent=" . $sent . "></div>";
     }
 
     public function display_tracking_in_email($fields, $sent_to_admin, $order)
     {
         array_push($fields, array(
             'label' => __('Sporing', 'logistra-robots'),
-            'value' => get_post_meta($order->id, 'logistra-robots-tracking-url', true),
+            'value' => get_post_meta($order->get_id(), 'logistra-robots-tracking-url', true),
         ));
 
         return $fields;
@@ -132,15 +154,11 @@ class Logistra_Robots_Admin
      */
     function sendOrderAction($order)
     {
-        if ($order->ID) {
-            $order = wc_get_order($order->ID);
-        }
-
         // We need to attach some data to the DOM element to instantiate the VUE components correctly and wihtout extra backend calls
         // To show if order has been sent
-        $sent = (get_post_meta($order->id, 'logistra-robots-sent', true) == 'yes') ? "true" : "false";
+        $sent = (get_post_meta($order->get_id(), 'logistra-robots-sent', true) == 'yes') ? "true" : "false";
         // To distiguish each button /vue instance
-        $order_id = $order->id;
+        $order_id = $order->get_id();
         echo "<div class='logistra-robots-send-order' data-id=" . $order_id . " data-sent=" . $sent . "></div>";
     }
 
@@ -217,8 +235,11 @@ class Logistra_Robots_Admin
         // Vue cli outputs files different when running watch and building. Use path to check for file and URL to enqueue
         if (file_exists(plugin_dir_path(__FILE__) . 'partials/logistra-settings/app.js')) {
             $appjs = plugin_dir_url(__FILE__) . 'partials/logistra-settings/app.js';
-        } else if (file_exists(plugin_dir_path(__FILE__) . 'partials/logistra-settings/js/app.js')) {
-            $appjs = plugin_dir_url(__FILE__) . 'partials/logistra-settings/js/app.js';
+        } else if (!empty(glob(plugin_dir_path(__FILE__) . 'partials/logistra-settings/js/app*.js'))) {
+            $full_path = glob(plugin_dir_path(__FILE__) . 'partials/logistra-settings/js/app*.js')[0];
+            $app_pos = strpos($full_path, "app.");
+            $file_name = substr($full_path, $app_pos);
+            $appjs = plugin_dir_url(__FILE__) . 'partials/logistra-settings/js/' . $file_name;
         } else {
             var_dump("Cannot get JS files");
         }
@@ -252,7 +273,8 @@ class Logistra_Robots_Admin
                 'update' => __('Oppdater 🌀', 'logistra-robots'),
                 'error' => __('Feil oppsto 🤕', 'logistra-robots'),
                 'send' => __('Send 📧', 'logistra-robots'),
-                'sendAgain' => __('Send igjen ⚠️', 'logistra-robots'),
+                'sendAgain' => __('Send ⚠️', 'logistra-robots'),
+                'overrideTransportProduct' => __('Overstyr fraktprodukt', 'logistra-robots'),
                 'sendTip' => __('Sender ordre til Cargonizer for transportbehandling.', 'logistra-robots'),
                 'selectWebshop' => __('Logistra avsender 🏬', 'logistra-robots'),
                 'selectWebshopTip' => __('Dette er avsenderkontoen din i Cargonizer som du ønsker å sende på vegne av.', 'logistra-robots'),
@@ -265,13 +287,15 @@ class Logistra_Robots_Admin
                 'transportAgreementNeedUpdate' => __('Vi trenger å hente dine transport-alternativ fra Cargonizer 🚛', 'logistra-robots'),
                 'transportAgreementGetLastest' => __('Verifiser transportavtaler i Cargonizer 🔮', 'logistra-robots'),
                 'transportAgreementIsLatest' => __('Dine lagrede transport-avtaler er de nyeste ✔️', 'logistra-robots'),
-                'transportAgreementNotLatest' => __('⚠️ Dine transport-avtaler har endret seg. Sjekk om dine valgte transport-alternativ er riktige ⚠️', 'logistra-robots'),
+                'transportAgreementNotLatest' => __('⚠️ Dine transport-avtaler har endret seg. TRYKK HER for å lagre de nye transport-alternativene ⚠️', 'logistra-robots'),
                 'createShippingMethods' => __('Du har ingen leveransemetoder i nettbutikken din. Lag dette under Woocommerce -> instillinger -> Frakt 🤖', 'logistra-robots'),
                 'choosePrinter' => __('Velg standard etiketteskriver/printer 🖨️ Denne brukes om ikke annet er definert per frakt-alternativ.', 'logistra-robots'),
                 'choosePrinterInterval' => __('Velg når du ønsker at fraktetikett printes 🧻', 'logistra-robots'),
                 'printerIntevalNow' => __('Ved opprettelse', 'logistra-robots'),
                 'printerIntevalInterval' => __('Velg intervall', 'logistra-robots'),
                 'printerIntevalTime' => __('Klokkeslett', 'logistra-robots'),
+                'transferIntevalTime' => __('Klokkeslett', 'logistra-robots'),
+                'transferIntevalNone' => __('Ingen overføring (gjør dette selv)', 'logistra-robots'),
                 'printerIntevalManual' => __('Velg manuelt', 'logistra-robots'),
                 'completeOrderWhenCreatingTransport' => __('Fullføre ordre ved opprettelse av fraktoppdrag? 💁🏻', 'logistra-robots'),
                 'completeOrderWhenCreatingTransportTip' => __('Når du sender ordre til Cargonizer, skal vi fullføre ordre i Woocommerce samtidig?', 'logistra-robots'),
@@ -289,7 +313,7 @@ class Logistra_Robots_Admin
                 'staticWeightOnOrdersText' => __('Standard vekt på ordre? 🐋', 'logistra-robots'),
                 'staticWeightOnOrdersTextTip' => __('De fleste transportører krever at du oppgir en vekt på forsendelsen. Om dere har registrert vekt på deres produkter i WooCommerce så trenger dere ikke huke av for dette, men om dere ikke har registrert vekten på deres produkter så kan dere sette en standard vekt på forsendelsen her. Alt gods sendt med de fleste transportører veies og måles også av transportør selv på terminal.', 'logistra-robots'),
                 'staticWeightInKgText' => __('Standard vekt i kg.', 'logistra-robots'),
-                'createReturn' => __('Lag retur-forsendelse ↪', 'logistra-robots'),
+                'createReturn' => __('Lag retur-forsendelse', 'logistra-robots'),
                 'notSent' => __('Ikke sendt 🙅‍♀️', 'logistra-robots'),
                 'returnTextTip' => __('Lag en retur forsendelse som du kan gi til kunde om de ønsker å returnere varer.', 'logistra-robots'),
                 'chooseReturnTransport' => __('Velg retur fraktmetode', 'logistra-robots'),
@@ -317,11 +341,16 @@ class Logistra_Robots_Admin
                 'connectionWarning1' => __("Du har tidligere etablert forbindelse. Det kan være en server som ikke kan nås.", 'logistra-robots'),
                 'connectionWarning2' => __("Fant ingen tidligere forbindelser, prøver derfor å lage en ny for denne nettbutikken.", 'logistra-robots'),
                 'connectionEstablished' => __("Forbindelse etablert", 'logistra-robots'),
-                'chooseNewSender' => __("Din tidligere avsender %WEBSHOP_SENDER% er ikke lenger en del av dine valg på denne API nøkkel. Vennligst velg en ny avsender.", 'logistra-robots'),
+                'chooseNewSender' => __("Din tidligere avsender er ikke lenger en del av dine valg på denne API nøkkel. Vennligst velg en ny avsender.", 'logistra-robots'),
                 'overrideTransportProductTip' => __("Overstyr transport produkt for denne ordren.", 'logistra-robots'),
                 'overrideTransportProductMessage' => __("Overstyrer transport produkt for denne ordren.", 'logistra-robots'),
-                'choosePrinter' => __("-- Velg en printer --", 'logistra-robots'),
+                'choosePrinterNullOption' => __("-- Velg en printer --", 'logistra-robots'),
                 'noPrinterFound' => __("-- Fant ingen printer, kontakt Logistra --", 'logistra-robots'),
+                'chooseSenderBefore' => __("🔔Du må velge avsender før vi kan hente dine transport produkter. 🔔", 'logistra-robots'),
+                'registerApiKeyBefore' => __("🔔Du må registre API nøkkel til Logistra Cargonizer.🔔", 'logistra-robots'),
+                'consignmentDescriptionProductNamesDesc' => __("Produktnavn på transportetikette.", 'logistra-robots'),
+                'consignmentDescriptionProductNamesTip' => __("Skriv alle produktnavn på transportetikette.", 'logistra-robots'),
+                'consignmentDescriptionProductNames' => get_option('logistra-robots-consignment-description-product-names', null),
             )
         );
     }

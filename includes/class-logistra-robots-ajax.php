@@ -158,16 +158,16 @@ class Ajax
         self::check_security();
         $value = sanitize_text_field($_REQUEST['value']);
 
+        // Since we are actually updateing the API key to something else we should clear some options. 
+        require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-helpers.php';
+        Logistra_Robots_Helpers::clear_all_options();
+
         if (!update_option('logistra-robots-apikey', $value, '', false)) {
             wp_send_json_success(array(
                 'value' => $value,
                 'message' => "API nøkkel oppdatert."
             ));
         }
-        // Since we are actually updateing the API key to something else we should clear some options. 
-        update_option('logistra-robots-senderid', null, '', false);
-        update_option('logistra-robots-sender-name', null, '', false);
-        update_option('printerDefault', null, '', false);
 
         wp_send_json_success(array(
             'value' => $value,
@@ -258,6 +258,7 @@ class Ajax
         $addOrgNameToOrder = sanitize_text_field($_REQUEST['addOrgNameToOrder']);
         $staticWeightOnOrders = sanitize_text_field($_REQUEST['staticWeightOnOrders']);
         $staticWeightInKg = sanitize_text_field($_REQUEST['staticWeightInKg']);
+        $consignmentDescriptionProductNames = sanitize_text_field($_REQUEST['consignmentDescriptionProductNames']);
 
         if (!update_option('logistra-robots-setting-complete-order', $completeOrder === "true" ? 'yes' : 'no', '', false)) { }
         if (!update_option('logistra-robots-pickuppoint-cart', $pickupPointCart === "true" ? 'yes' : 'no', '', false)) { }
@@ -265,6 +266,7 @@ class Ajax
         if (!update_option('logistra-robots-add-org-name-to-order', $addOrgNameToOrder === "true" ? 'yes' : 'no', '', false)) { }
         if (!update_option('logistra-robots-static-weight-on-orders', $staticWeightOnOrders === "true" ? 'yes' : 'no', '', false)) { }
         if (!update_option('logistra-robots-static-weight-in-kg', $staticWeightInKg, '', false)) { }
+        if (!update_option('logistra-robots-consignment-description-product-names', $consignmentDescriptionProductNames === "true" ? 'yes' : 'no', '', false)) { }
 
         wp_send_json_success(array(
             'message' => "Generelle instillinger oppdatert."
@@ -304,6 +306,9 @@ class Ajax
         $name = sanitize_text_field($_REQUEST['name']);
         $senders = sanitize_textarea_field($_REQUEST['senders']);
         $message = "";
+        // Since we are actually updateing the API key to something else we should clear some options. 
+        require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-helpers.php';
+        Logistra_Robots_Helpers::clear_all_options();
 
         if (!update_option('logistra-robots-senderid', $value, '', false)) {
             $message .= "Oppdatert logistra avsender. (ingen endring)";
@@ -316,6 +321,7 @@ class Ajax
         if (!update_option('logistra-robots-senders', $senders, '', false)) {
             // $message .= "Logistra webshop senders name has same value as before. ";
         }
+        Logistra_Robots_Helpers::clear_all_shipping_method_relations();
 
         wp_send_json_success(array(
             'value' => $value,
@@ -377,6 +383,16 @@ class Ajax
         if ($transportAgreementId === "null") {
             $transportAgreementId = null;
         };
+
+        require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-helpers.php';
+        $required_options_check = Logistra_Robots_Helpers::check_required_options($orderId, $productId);
+        if ($required_options_check['error']) {
+            wp_send_json_success(array(
+                'orderId' => $orderId,
+                'error' => true,
+                'messages' => array($required_options_check['message'])
+            ));
+        }
 
         require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-order.php';
 
@@ -441,7 +457,6 @@ class Ajax
 
     public static function logistra_get_shipping_methods_all()
     {
-        require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-helpers.php';
         self::check_security();
         $shippingMethodDTO = array();
         if (wc_shipping_enabled()) {

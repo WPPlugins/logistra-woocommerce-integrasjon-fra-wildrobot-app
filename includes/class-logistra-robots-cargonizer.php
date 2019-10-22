@@ -21,52 +21,41 @@ class Logistra_Robots_Cargonizer
 
     public static function get_service_partners($country, $postcode, $carrier)
     {
-        $api_key = get_option('logistra-robots-apikey', null);
-        $sender_id = get_option('logistra-robots-senderid', null);
-        $response = wp_remote_get(add_query_arg(array(
-            'country'  => esc_html($country),
-            'postcode' => esc_html($postcode),
-            'carrier' => esc_html($carrier),
-        ), self::logistra_cargonizer_url() . self::$endpoint_service_partner), array(
-            'headers'     => array(
-                'X-Cargonizer-Key' => $api_key,
-                'X-Cargonizer-Sender' => $sender_id,
-            ),
-        ));
+        $transient_name = 'logistra-robots-service-partners-' . $country . '-' . $postcode . '-' . $carrier;
+        if (false === ($transient = get_transient($transient_name))) {
+            $api_key = get_option('logistra-robots-apikey', null);
+            $sender_id = get_option('logistra-robots-senderid', null);
+            $response = wp_remote_get(add_query_arg(array(
+                'country'  => esc_html($country),
+                'postcode' => esc_html($postcode),
+                'carrier' => esc_html($carrier),
+            ), self::logistra_cargonizer_url() . self::$endpoint_service_partner), array(
+                'headers'     => array(
+                    'X-Cargonizer-Key' => $api_key,
+                    'X-Cargonizer-Sender' => $sender_id,
+                ),
+            ));
 
-        $repsponseBody = wp_remote_retrieve_body($response);
-        $xml = simplexml_load_string($repsponseBody);
-        $json = json_encode($xml);
-        $data = json_decode($json, TRUE);
-        if (array_key_exists('number', $data["service-partners"]["service-partner"])) {
-            $data["servicePartners"] = array(0 => $data["service-partners"]["service-partner"]);
+            $repsponseBody = wp_remote_retrieve_body($response);
+            $xml = simplexml_load_string($repsponseBody);
+            $json = json_encode($xml);
+            $data = json_decode($json, TRUE);
+            if (array_key_exists('number', $data["service-partners"]["service-partner"])) {
+                $data["servicePartners"] = array(0 => $data["service-partners"]["service-partner"]);
+            } else {
+                $data["servicePartners"] = $data["service-partners"]["service-partner"];
+            }
+            unset($data["service-partners"]);
+
+            set_transient($transient_name, $data, 7 * DAY_IN_SECONDS);
         } else {
-            $data["servicePartners"] = $data["service-partners"]["service-partner"];
+            $data = $transient;
         }
-        unset($data["service-partners"]);
         return $data;
-    }
-
-    public static function create_consignments($consignments)
-    {
-        // $body = json_encode($consignments);
-        // $response = wp_remote_post(self::logistra_cargonizer_url() . self::$endpoint_consignments, array(
-        //     'headers' => array(
-        //         'Authorization' => "bearer " . get_option('logistra-robots-token', null),
-        //         "Content-type"        => "application/json",
-        //     ),
-        //     'body'    => $body,
-        // ));
-
-        // $repsponseBody = wp_remote_retrieve_body($response);
-        // $responeObject = json_decode($repsponseBody);
-
-        // return $responeObject;
     }
 
     public static function get_printers()
     {
-
         $sendersCommaDelimted = get_option('logistra-robots-senders', null);
         $senders = explode(',', $sendersCommaDelimted);
         $printers = array();
@@ -82,6 +71,10 @@ class Logistra_Robots_Cargonizer
             $xml = simplexml_load_string($repsponseBody);
             $json = json_encode($xml);
             $array = json_decode($json, TRUE);
+            // If we get an empty array we must handle this like this
+            if (!array_key_exists("printer", $array)) {
+                continue;
+            }
             if (array_key_exists('id', $array["printer"])) {
                 $printers = array_merge($printers, array(0 => $array["printer"]));
             } else {

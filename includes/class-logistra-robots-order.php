@@ -115,7 +115,18 @@ class Logistra_Robots_Order
     {
         $consignments = array();
 
-        $transport_description = sprintf(__('%s products from %s', 'logistra-robots'), count($this->order->get_items()), get_bloginfo("name"));
+        if (get_option('logistra-robots-consignment-description-product-names', null) === "yes") {
+            $all_products = $this->order->get_items();
+            $name_array = array();
+            foreach ($all_products as $key => $product) {
+                array_push($name_array, $product->get_quantity() . "x" . $product->get_name() . ",");
+            }
+            array_push($name_array, sprintf(__('. Fra %s', 'logistra-robots'), get_bloginfo("name")));
+            $transport_description = join(" ", $name_array);
+        } else {
+            $transport_description = sprintf(__('%s products fra %s', 'logistra-robots'), count($this->order->get_items()), get_bloginfo("name"));
+        }
+
 
 
         // Start determining what Transport agreement to use
@@ -129,7 +140,7 @@ class Logistra_Robots_Order
                     (object) array(
                         '_attributes' => array(
                             'transport_agreement' => $transportAgreementId != null ? $transportAgreementId : $shippingMethodValues["transportAgreementId"],
-                            'print' => (get_option('logistra-robots-setting-autoPrint') === 'no') ? "false" : "true",
+                            'print' => false,
                             'estimate' => true // todo: implement freight cost calculation
                         ),
                         // If no spesific transfer is set and we want to transfer consignments right away we use this 
@@ -172,6 +183,14 @@ class Logistra_Robots_Order
                                 "contact-person"    => esc_html($this->order->get_formatted_shipping_full_name()),
                                 "address2"    => esc_html($this->order->shipping_address_2),
                             ),
+                            // "return_address" => array(
+                            //     "name"   => apply_filters('logistra_robots_parts_cosignee_number', (string) $this->order->data['customer_id'], $this->order),
+                            //     "address1"     => apply_filters('logistra_robots_parts_cosignee_name', esc_html($this->get_name_of_order($this->order->get_formatted_shipping_full_name())), $this->order),
+                            //     "address2" => esc_html($this->order->shipping_address_1),
+                            //     "postcode"  => esc_html($this->order->shipping_country),
+                            //     "city" => esc_html($this->order->shipping_postcode),
+                            //     "country"     => esc_html($this->order->shipping_city),
+                            // ),
                         ),
                         "items"      => array(
                             array(
@@ -191,7 +210,7 @@ class Logistra_Robots_Order
                         ),
                         "messages"   => array(
                             "carrier"   => esc_html($this->order->customer_note),
-                            "consignee" => '',
+                            "consignee" => 'Avsender: ' . esc_html(get_bloginfo("name")) . ', Mottaker: ' . esc_html($this->order->get_formatted_shipping_full_name()),
                         ),
                     ),
                 ),
@@ -210,13 +229,15 @@ class Logistra_Robots_Order
             $diffUTC = $nowUTC - $nowLocal;
 
             // Shipping method spesfic option on printer that overrides
-            $printer = $shippingMethodValues['printer'] !== null ? $shippingMethodValues['printer'] : get_option('logistra-robots-printer-default', null);
+            $hasSpesificPrinter = ($shippingMethodValues['printer'] !== null && $shippingMethodValues['printer'] !== "");
+            $printer = $hasSpesificPrinter ? $shippingMethodValues['printer'] : get_option('logistra-robots-printer-default', null);
             // Shipping methods spsefic options that override
-            $printerInterval = $shippingMethodValues['selectedPrintTime'] !== null ? 'time' : get_option('logistra-robots-printer-interval', null);
+            $hasSpesificPrintTime = ($shippingMethodValues['selectedPrintTime'] !== null && $shippingMethodValues['selectedPrintTime'] !== "");
+            $printerInterval = $hasSpesificPrintTime ? 'time' : get_option('logistra-robots-printer-interval', null);
             switch ($printerInterval) {
                 case 'time':
                     // Either use shipping method spefic or options spesific time   
-                    if ($shippingMethodValues['selectedPrintTime'] !== null) {
+                    if ($shippingMethodValues['selectedPrintTime'] !== null && $shippingMethodValues['selectedPrintTime'] !== "") {
                         $printTimeString = $shippingMethodValues['selectedPrintTime'];
                     } else {
                         $printTimeString = get_option('logistra-robots-printer-interval-time', null);
@@ -244,11 +265,12 @@ class Logistra_Robots_Order
 
 
             /* Handle transfer settings for order */
-            $transferInterval = $shippingMethodValues['selectedTransferTime'] !== null ? 'time' : get_option('logistra-robots-selected-transfer-method', null);
+            $hasSpesificTransferInterval = $shippingMethodValues['selectedTransferTime'] !== null && $shippingMethodValues['selectedTransferTime'] !== "";
+            $transferInterval = $hasSpesificTransferInterval ? 'time' : get_option('logistra-robots-selected-transfer-method', null);
             switch ($transferInterval) {
                 case 'time':
                     // Either use shipping method spefic or options spesific time   
-                    if ($shippingMethodValues['selectedTransferTime'] !== null) {
+                    if ($shippingMethodValues['selectedTransferTime'] !== null && $shippingMethodValues['selectedTransferTime'] !== "") {
                         $transferTimeString = $shippingMethodValues['selectedTransferTime'];
                     } else {
                         $transferTimeString = get_option('logistra-robots-selected-transfer-time', null);
@@ -262,6 +284,9 @@ class Logistra_Robots_Order
                     }
                     break;
                 case 'manual':
+                    $transferTime = strtotime('+59 year');
+                    break;
+                case 'none':
                     $transferTime = strtotime('+59 year');
                     break;
                 default:
@@ -315,14 +340,15 @@ class Logistra_Robots_Order
         if (get_option('logistra-robots-add-org-name-to-order') == 'yes') {
             $org_name_from_order = $this->order->shipping_company ? $this->order->shipping_company : $this->order->billing_company;
             if ($org_name_from_order) {
-                $name = $org_name_from_order . " v/" . $name;
+                // removed Name
+                $name = $org_name_from_order; /* . " v/" . $name; */
             } else {
                 // try to get it from the user
-                $org_name_from_customer = (get_user_meta($order->data['customer_id'], 'shipping_company', true))
-                    ? get_user_meta($order->data['customer_id'], 'shipping_company', true)
-                    : get_user_meta($order->data['customer_id'], 'billing_company', true);
+                $org_name_from_customer = (get_user_meta($this->order->data['customer_id'], 'shipping_company', true))
+                    ? get_user_meta($this->order->data['customer_id'], 'shipping_company', true)
+                    : get_user_meta($this->order->data['customer_id'], 'billing_company', true);
                 if ($org_name_from_customer) {
-                    $name = $org_name_from_customer . " v/" . $name;
+                    $name = $org_name_from_customer; /*  . " v/" . $name; */
                 }
             }
             return $name;

@@ -7,3 +7,7 @@
 * Run in parent folder to remove conflicts ```svn resolved logistra-robots\**```
 * Commit empty SNV repo
 * Build and redeploy this code.
+
+# Reinit SVN repo if deployed from another machine
+1. Close repo
+2. Checkout repo

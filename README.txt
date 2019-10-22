@@ -10,24 +10,25 @@ WC tested up to: 3.7.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
-Integration Woocommerce -> Logistra (Norweigan service for transporters). Print shipping labels from Woocommerce. Requires API key from Logistra that you can get here: https://logistra.no/
+Logistra Cargonizer integration for Woocommerce. Freigt administration and print shipping labels from Woocommerce. Requires API key from Logistra that you can get here: https://logistra.no/
+
+[DOCUMENTATION](https://www.wildrobot.app/woocommerce-cargonizer-logistra.html)
 
 == Description ==
 
-With this plugin you can gather shipping informatiom from customers. Manage what shipping methods goes to what transport product, when the labels should be printed and at what printer it should be printed on.
+Complete freight and transport management for the Norwegian e-commerce.
 
 Features
 
-* Tracking URL in order confirmation email.
-* Choose what transport services to use on shipping methods.
-* Print with Logistra API print. Send all labels to prefedfined printer or override a shipping method to just one special printer.
-* Complete orders (or not) when transfering order for shipping.
-* Let customers choose shipping 
-* Options for adding company name to order
-* Transfer shipment to transporters in batches.
-* Print labels in batches.
-* Generate return shipping label from order.
-* Have a set weight on all orders.
+* Tracking URL
+* Pick from 85 transporters, amoing Bring, Postnord, HeltHjem, DHL etc.
+* Direct from Woocommerce to Printer.
+* Process orders with printing.
+* Delivery point picker for customers.
+* Support delivery against Companies.
+* Batch transport and prints.
+* Return order management
+* Set weight on orders.
 
 == Installation ==
 
@@ -37,28 +38,47 @@ Features
 1. Register billing information to receive a 14 day trail.
 1. Start sending orders from Woocommerce to Logistra either from Orders list (rememver to show actions) or from within the edit-order screen.
 
-== Frequently Asked Questions ==
-
-= Not any questions yet =
-
-I will update here with frequently asked questions.
-
-== Screenshots ==
-
-1. First
-2. Seconds 
-
-
 == Changelog ==
+
+
+= 1.1.8 =
+* Fixed an error where it complained on getting order id directly.
+
+= 1.1.8 =
+* Fixed properly scoping css admin.
+
+= 1.1.7 =
+* Adjusted order action buttons.
+* Scoped css
+
+= 1.1.6 =
+* Fix bug with printing.
+
+
+= 1.1.5 =
+* New service point picker frontend
+* Changed labels for settings
+* Added a recovery method for auth
+* Change order buttons design
+* Added cache for service partners.
+* Encodeing
+
+= 1.1.4 =
+* Fix for printers, get all by multiple senders.
+
+= 1.1.3 =
+* Optimizations
+
+= 1.1.2 =
+* Optimizations
+
+= 1.1.1 =
+* Added log.
+* Changed servicepicker to a popup.
+* Many UX optmizations.
 
 = 1.1.1 =
 * Fixed some translations.
 
 = 1.1.0 =
 * Release - started changelog
-
-
-
-== Dokumentasjon ==
-
-* Hvis du ikke ser "Send ordre" knappen i Ordrelisten, sjekk at "actions" er synlige i dine instillinger. ![](https://i.imgur.com/57ogtV6.png) 
