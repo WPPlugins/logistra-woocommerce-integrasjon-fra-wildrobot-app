@@ -68,19 +68,19 @@ class Ajax
             'logistra_update_apikey' => false,
             'logistra_update_token' => false,
             'logistra_update_settings_current_tab' => false,
-            'logistra_update_default_printer' => false,
-            'logistra_update_printer_interval' => false,
             'logistra_update_general_settings' => false,
             'logistra_get_token' => false,
-            'logistra_update_transfer_method' => false,
             'logistra_update_sender' => false,
-            'logistra_get_order_to_send' => false,
             'logistra_get_shipping_methods_all' => false,
-            'logistra_update_transport_agreements' => false,
+            'logistra_update_transport_products' => false,
             'logistra_update_shipping_method_relation' => false,
             'logistra_create_consignments_for_order' => false,
             'logistra_return_consignments_for_order' => false,
             'logistra_get_printers' => false,
+            'logistra_update_wildrobot_username' => false,
+            'logistra_update_print_settings' => false,
+            'logistra_get_transport_products' => false,
+            'logistra_update_return_address' => false,
         );
         foreach ($ajax_events as $ajax_event => $nopriv) {
             add_action('wp_ajax_woocommerce_' . $ajax_event, array(__class__, $ajax_event));
@@ -92,75 +92,33 @@ class Ajax
         }
     }
 
-    /* PUBLIC METHODS */
+    /* BACKEND METHODS */
 
-
-    public static function logistra_get_service_partners()
+    // Settings
+    public static function logistra_update_wildrobot_username()
     {
         self::check_security();
-        $shp = sanitize_text_field($_REQUEST['shp']);
-        $country = WC()->customer->get_shipping_country();
-        $postcode = WC()->customer->get_shipping_postcode();
+        $value = sanitize_text_field($_REQUEST['value']);
+        if ($value === "null") {
+            $value = null;
+        };
 
-        // If cant get this dont get service partners
-        if ($country === null) {
-            wp_send_json_error(array(
-                "message" => "Trenger å vite hvilket land pakken skal til for å hente utleveringssteder."
-            ));
-        }
-        if ($postcode === null) {
-            wp_send_json_error(array(
-                "message" => "Trenger å vite hvilken postkode pakken skal til for å hente utleveringssteder."
-            ));
-        }
-
-
-        require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-helpers.php';
-        $shipping = Logistra_Robots_Helpers::get_method_and_instance_from_shipping_method($shp);
-        $carrier = Logistra_Robots_Helpers::get_carrier_for_shipment_method($shipping['method_id'], $shipping['instance_id']);
-
-        require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-cargonizer.php';
-
-        $logistra_cargonizer = new Logistra_Robots_Cargonizer();
-
-        $service_partners = $logistra_cargonizer->get_service_partners($country, $postcode, $carrier);
-        $service_partners['carrier'] = $carrier;
-
-        wp_send_json_success($service_partners);
-    }
-
-    public static function logistra_get_shipping_method()
-    {
-        self::check_security();
-        $orderId = sanitize_text_field($_REQUEST['orderId']);
-
-        require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-order.php';
-
-        $logistra_order = new Logistra_Robots_Order($orderId);
-        $consignments = $logistra_order->order_to_consignments();
-
-        $readyConsigments = Logistra_Robots_Backend::create_consignments($consignments);
-
-        $logistra_order->handle_created_consignments($readyConsigments);
+        update_option('logistra-robots-wildrobot-username', $value, '', null);
 
         wp_send_json_success(array(
-            'orderId' => $orderId,
-            'error' => $logistra_order->error,
-            'messages' => $logistra_order->messages
+            'value' => $value,
+            'message' => __('Instilling oppdatert.', 'logistra-robots')
         ));
     }
 
-
-    /* BACKEND METHODS */
-
-    public static function logistra_update_apikey($internal = false)
+    public static function logistra_update_apikey()
     {
         self::check_security();
         $value = sanitize_text_field($_REQUEST['value']);
 
         // Since we are actually updateing the API key to something else we should clear some options. 
-        require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-helpers.php';
-        Logistra_Robots_Helpers::clear_all_options();
+        // require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-helpers.php';
+        // Logistra_Robots_Helpers::clear_all_options();
 
         if (!update_option('logistra-robots-apikey', $value, '', false)) {
             wp_send_json_success(array(
@@ -176,7 +134,7 @@ class Ajax
         ));
     }
 
-    public static function logistra_update_settings_current_tab($internal = false)
+    public static function logistra_update_settings_current_tab()
     {
         self::check_security();
         $value = sanitize_text_field($_REQUEST['value']);
@@ -194,65 +152,55 @@ class Ajax
         ));
     }
 
-    public static function logistra_update_default_printer($internal = false)
+    public static function logistra_update_print_settings()
     {
         self::check_security();
-        $value = sanitize_text_field($_REQUEST['value']);
+        $printerDefault = self::check_field('printerDefault');
+        $printerInterval = self::check_field('printerInterval');
+        $printerIntervalTime = self::check_field('printerIntervalTime');
+        $transferMethod = self::check_field('transferMethod');
+        $transferTime = self::check_field('transferTime');
 
-        if (!update_option('logistra-robots-printer-default', $value, '', false)) {
-            wp_send_json_success(array(
-                'value' => $value,
-                'message' => "Standard printer oppdatert, ingen endring."
-            ));
-        }
+
+
+        update_option('logistra-robots-printer-default', $printerDefault, '', false);
+        update_option('logistra-robots-printer-interval', $printerInterval, '', false);
+        update_option('logistra-robots-printer-interval-time', $printerIntervalTime, '', false);
+        update_option('logistra-robots-selected-transfer-method', $transferMethod, '', false);
+        update_option('logistra-robots-selected-transfer-time', $transferTime, '', false);
+
 
         wp_send_json_success(array(
-            'value' => $value,
-            'message' => "Standard printer oppdatert."
+            'message' => "Fraktinstillinger oppdatert."
         ));
     }
 
-    public static function logistra_update_printer_interval($internal = false)
+    public static function logistra_update_return_address()
     {
         self::check_security();
-        $value = sanitize_text_field($_REQUEST['value']);
-        $time = sanitize_text_field($_REQUEST['time']);
+        $address1 = self::check_field('address1');
+        $address2 = self::check_field('address2');
+        $city = self::check_field('city');
+        $country = self::check_field('country');
+        $postcode = self::check_field('postcode');
 
-        if (!update_option('logistra-robots-printer-interval', $value, '', false)) {
-            //
-        }
-        if (!update_option('logistra-robots-printer-interval-time', $time, '', false)) {
-            //
-        }
+        update_option('logistra-robots-return-address-address1', $address1, '', false);
+        update_option('logistra-robots-return-address-address2', $address2, '', false);
+        update_option('logistra-robots-return-address-city', $city, '', false);
+        update_option('logistra-robots-return-address-country', $country, '', false);
+        update_option('logistra-robots-return-address-postcode', $postcode, '', false);
+
 
         wp_send_json_success(array(
-            'value' => $value,
-            'message' => "Printer interval oppdatert."
+            'message' => "Return addresse oppdatert."
         ));
     }
 
-    public static function logistra_update_transfer_method($internal = false)
-    {
-        self::check_security();
-        $selectedTransferMethod = sanitize_text_field($_REQUEST['selectedTransferMethod']);
-        $selectedTransferTime = sanitize_text_field($_REQUEST['selectedTransferTime']);
-
-        if (!update_option('logistra-robots-selected-transfer-method', $selectedTransferMethod, '', false)) {
-            //
-        }
-        if (!update_option('logistra-robots-selected-transfer-time', $selectedTransferTime, '', false)) {
-            //
-        }
-
-        wp_send_json_success(array(
-            'message' => "Instillinger for fraktinformasjon overføring oppdatert."
-        ));
-    }
-
-    public static function logistra_update_general_settings($internal = false)
+    public static function logistra_update_general_settings()
     {
         self::check_security();
         $completeOrder = sanitize_text_field($_REQUEST['completeOrder']);
+        $sendConsignmentOnCompleteOrder = sanitize_text_field($_REQUEST['sendConsignmentOnCompleteOrder']);
         $pickupPointCart = sanitize_text_field($_REQUEST['pickupPointCart']);
         $pickupPointCheckout = sanitize_text_field($_REQUEST['pickupPointCheckout']);
         $addOrgNameToOrder = sanitize_text_field($_REQUEST['addOrgNameToOrder']);
@@ -261,6 +209,7 @@ class Ajax
         $consignmentDescriptionProductNames = sanitize_text_field($_REQUEST['consignmentDescriptionProductNames']);
 
         if (!update_option('logistra-robots-setting-complete-order', $completeOrder === "true" ? 'yes' : 'no', '', false)) { }
+        if (!update_option('logistra-robots-setting-send-consignment-on-complete-order', $sendConsignmentOnCompleteOrder === "true" ? 'yes' : 'no', '', false)) { }
         if (!update_option('logistra-robots-pickuppoint-cart', $pickupPointCart === "true" ? 'yes' : 'no', '', false)) { }
         if (!update_option('logistra-robots-pickuppoint-checkout', $pickupPointCheckout === "true" ? 'yes' : 'no', '', false)) { }
         if (!update_option('logistra-robots-add-org-name-to-order', $addOrgNameToOrder === "true" ? 'yes' : 'no', '', false)) { }
@@ -273,7 +222,7 @@ class Ajax
         ));
     }
 
-    public static function logistra_update_token($internal = false)
+    public static function logistra_update_token()
     {
         self::check_security();
         $value = sanitize_text_field($_REQUEST['value']);
@@ -290,7 +239,8 @@ class Ajax
             'message' => "Token oppdatert."
         ));
     }
-    public static function logistra_get_token($internal = false)
+
+    public static function logistra_get_token()
     {
         self::check_security();
 
@@ -299,7 +249,7 @@ class Ajax
         ));
     }
 
-    public static function logistra_update_sender($internal = false)
+    public static function logistra_update_sender()
     {
         self::check_security();
         $value = sanitize_text_field($_REQUEST['value']);
@@ -329,31 +279,30 @@ class Ajax
         ));
     }
 
-    public static function logistra_update_transport_agreements($internal = false)
+
+    public static function logistra_get_transport_products()
     {
         self::check_security();
-        $ta = sanitize_textarea_field($_REQUEST['ta']);
-        $hash = sanitize_text_field($_REQUEST['hash']);
-        $message = "";
-
-        if (!update_option('logistra-robots-transport-agreements', $ta, '', false)) {
-            $message .= "Transport avtaler oppdatert. Ingen endring.";
-        } else {
-            $message .= "Transport avtaler oppdatert.";
-        }
-        if (!update_option('logistra-robots-transport-agreements-hash', $hash, '', false)) {
-            // $message .= "Logistra transport agreements hash has same value as before. ";
-        } else {
-            // $message .= "Logistra transport agreements hash updated. ";
-        }
+        $tp = get_option('logistra-robots-transport-agreements', wp_json_encode(new stdClass()));
 
         wp_send_json_success(array(
-            'value' => $hash,
-            'message' => $message
+            'transportProducts' => $tp,
         ));
     }
 
-    public static function logistra_update_transport_agreements_hash($internal = false)
+    public static function logistra_update_transport_products()
+    {
+        self::check_security();
+        $transportProducts = sanitize_textarea_field($_REQUEST['transportProducts']);
+
+        !update_option('logistra-robots-transport-agreements', $transportProducts, '', false);
+
+        wp_send_json_success(array(
+            'value' => "Updated transportProducts",
+        ));
+    }
+
+    public static function logistra_update_transport_agreements_hash()
     {
         self::check_security();
         $value = sanitize_text_field($_REQUEST['value']);
@@ -369,7 +318,6 @@ class Ajax
         ));
     }
 
-    /* Create */
     public static function logistra_create_consignments_for_order()
     {
         self::check_security();
@@ -410,13 +358,11 @@ class Ajax
         $logistra_order->handle_created_consignments($createConsignmentResponse);
 
         wp_send_json_success(array(
-            'orderId' => $orderId,
             'error' => $logistra_order->error,
             'messages' => $logistra_order->messages
         ));
     }
 
-    /* Return */
     public static function logistra_return_consignments_for_order()
     {
         self::check_security();
@@ -427,7 +373,7 @@ class Ajax
         require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-order.php';
 
         $logistra_order = new Logistra_Robots_Order($orderId);
-        $consignments = $logistra_order->order_to_consignments($productId, $transportAgreementId);
+        $consignments = $logistra_order->order_to_consignments($productId, $transportAgreementId, true);
 
         $createConsignmentResponse = Logistra_Robots_Backend::create_consignments($consignments);
 
@@ -461,15 +407,32 @@ class Ajax
         $shippingMethodDTO = array();
         if (wc_shipping_enabled()) {
             // New version of woocommerce shipping methods
-            $shpping_zones = new WC_Shipping_Zones;
-            $zones = $shpping_zones::get_zones();
+            $shipping_methodping_zones = new WC_Shipping_Zones;
+            $zones = $shipping_methodping_zones::get_zones();
             if (!empty($zones)) {
                 foreach ($zones as $zone) {
                     foreach ($zone['shipping_methods'] as $shipping_method) {
+                        if ($shipping_method->id === "table_rate") {
+                            $rates = $shipping_method->get_shipping_rates();
+                            foreach ($rates as $rate) {
+                                $instance_id = $shipping_method->instance_id . '#' . $rate->rate_label;
+                                array_push($shippingMethodDTO, array(
+                                    'name' => $zone['zone_name'] . ' - ' . $shipping_method->title . ' # ' . $rate->rate_label,
+                                    'id' => $shipping_method->id . ':' . $instance_id,
+                                    'rel' => get_option('logistra-robots-shipping-relation-identifier' . $shipping_method->id . ':' . $instance_id, null),
+                                    'transportAgreementId' => get_option('logistra-robots-shipping-relation-transport-agreement-' . $shipping_method->id . ':' . $instance_id, null),
+                                    'transportServices' => get_option('logistra-robots-shipping-relation-services-' . $shipping_method->id . ':' . $instance_id, null),
+                                    'selectedPrinter' => get_option('logistra-robots-shipping-relation-selected-printer-' . $shipping_method->id . ':' . $instance_id, null),
+                                    'selectedPrintTime' => get_option('logistra-robots-shipping-relation-selected-print-time-' . $shipping_method->id . ':' . $instance_id, null),
+                                    'selectedTransferTime' => get_option('logistra-robots-shipping-relation-selected-transfer-time-' . $shipping_method->id . ':' . $instance_id, null),
+                                ));
+                            }
+                            continue;
+                        }
                         array_push($shippingMethodDTO, array(
                             'name' => $zone['zone_name'] . ' - ' . $shipping_method->title,
                             'id' => $shipping_method->id . ':' . $shipping_method->instance_id,
-                            'rel' => get_option('logistra-robots-shipping-relation-' . $shipping_method->id . ':' . $shipping_method->instance_id, null),
+                            'rel' => get_option('logistra-robots-shipping-relation-identifier' . $shipping_method->id . ':' . $shipping_method->instance_id, null),
                             'transportAgreementId' => get_option('logistra-robots-shipping-relation-transport-agreement-' . $shipping_method->id . ':' . $shipping_method->instance_id, null),
                             'transportServices' => get_option('logistra-robots-shipping-relation-services-' . $shipping_method->id . ':' . $shipping_method->instance_id, null),
                             'selectedPrinter' => get_option('logistra-robots-shipping-relation-selected-printer-' . $shipping_method->id . ':' . $shipping_method->instance_id, null),
@@ -487,7 +450,7 @@ class Ajax
                     array_push($shippingMethodDTO, array(
                         'name' => $shipping_method->method_title . ' - ' . $shipping_method->title,
                         'id' => $shipping_method->id,
-                        'rel' => get_option('logistra-robots-shipping-relation-' . $shipping_method->id, null),
+                        'rel' => get_option('logistra-robots-shipping-relation-identifier' . $shipping_method->id, null),
                         'transportAgreementId' => get_option('logistra-robots-shipping-relation-transport-agreement-' . $shipping_method->id, null),
                         'transportServices' => get_option('logistra-robots-shipping-relation-services-' . $shipping_method->id, null),
                         'selectedPrinter' => get_option('logistra-robots-shipping-relation-selected-printer-' . $shipping_method->id, null),
@@ -504,14 +467,14 @@ class Ajax
         ));
     }
 
-    public static function logistra_update_shipping_method_relation($internal = false)
+    public static function logistra_update_shipping_method_relation()
     {
         self::check_security();
         $shippingMethod = sanitize_text_field($_REQUEST['shippingMethod']);
-        $transportProduct = sanitize_text_field($_REQUEST['transportProduct']);
-        $transportProductName = sanitize_text_field($_REQUEST['transportProductName']);
+        $transportProductIdentifier = sanitize_text_field($_REQUEST['transportProductIdentifier']);
+        $transportProductCarrier = sanitize_text_field($_REQUEST['transportProductCarrier']);
         $transportAgreementId = sanitize_text_field($_REQUEST['transportAgreementId']);
-        $transportProductId = sanitize_text_field($_REQUEST['transportProductId']);
+        // $transportProductId = sanitize_text_field($_REQUEST['transportProductId']);
         $transportServicesCommaDelimted = sanitize_text_field($_REQUEST['transportServices']);
         $selectedPrinter = sanitize_text_field($_REQUEST['selectedPrinter']);
         $selectedPrintTime = sanitize_text_field($_REQUEST['selectedPrintTime']);
@@ -519,8 +482,11 @@ class Ajax
 
         $message = "";
 
-        if ($transportProduct === "null") {
-            $transportProduct = null;
+        if ($transportProductIdentifier === "null") {
+            $transportProductIdentifier = null;
+        };
+        if ($transportProductCarrier === "null") {
+            $transportProductCarrier = null;
         };
         if ($transportAgreementId === "null") {
             $transportAgreementId = null;
@@ -535,66 +501,98 @@ class Ajax
             $selectedTransferTime = null;
         };
 
+        !update_option('logistra-robots-shipping-relation-identifier' .  $shippingMethod,  $transportProductIdentifier, '', false);
+        !update_option('logistra-robots-shipping-relation-carrier' .  $shippingMethod,  $transportProductCarrier, '', false);
+        // !update_option('logistra-robots-shipping-relation-product-id-' .  $shippingMethod,  $transportProductId, '', false);
+        !update_option('logistra-robots-shipping-relation-transport-agreement-' .  $shippingMethod,  $transportAgreementId, '', false);
+        !update_option('logistra-robots-shipping-relation-services-' .  $shippingMethod,  $transportServicesCommaDelimted, '', false);
+        !update_option('logistra-robots-shipping-relation-selected-printer-' .  $shippingMethod,  $selectedPrinter, '', false);
+        !update_option('logistra-robots-shipping-relation-selected-print-time-' .  $shippingMethod,  $selectedPrintTime, '', false);
+        !update_option('logistra-robots-shipping-relation-selected-transfer-time-' .  $shippingMethod,  $selectedTransferTime, '', false);
 
 
-        // Update with transport product for shipping method instance
-        if (!update_option('logistra-robots-shipping-relation-' .  $shippingMethod,  $transportProduct, '', false)) {
-            //  $message .=  $transportProductName . " has same value as before (" .  $transportProduct . "). ";
-        } else {
-            //  $message .=  $transportProductName . " (" .  $shippingMethod . ") now has " .  $transportProduct . ". ";
-        };
+        return self::logistra_get_shipping_methods_all();
+    }
 
-        // Update with transport product ID for shipping method instance
-        if (!update_option('logistra-robots-shipping-relation-product-id-' .  $shippingMethod,  $transportProductId, '', false)) {
-            //  $message .=  $transportProductName . " has same value as before (" .  $transportProductId . "). ";
-        } else {
-            //  $message .=  $transportProductName . " (" .  $shippingMethod . ") now has transport product id " .  $transportProductId . ". ";
-        };
+    /* PUBLIC METHODS */
 
-        // Update with transport agreement for shipping method instance
-        if (!update_option('logistra-robots-shipping-relation-transport-agreement-' .  $shippingMethod,  $transportAgreementId, '', false)) {
-            //  $message .=  $transportProductName . " has same transport agreement as before (" .  $transportAgreementId . "). ";
-        } else {
-            //  $message .=  $transportProductName . " (" .  $shippingMethod . ") now has transport agreement " .  $transportAgreementId . ". ";
-        };
 
-        // Update the shipping method relation with serviced
-        if (!update_option('logistra-robots-shipping-relation-services-' .  $shippingMethod,  $transportServicesCommaDelimted, '', false)) {
-            //  $message .=  $transportProductName . " has same transport agreement as before (" .  $transportAgreementId . "). ";
-        } else {
-            //  $message .=  $transportProductName . " (" .  $shippingMethod . ") now has shipping relation services " .  $transportAgreementId . ". ";
-        };
 
-        // Update the shipping method relation with serviced
-        if (!update_option('logistra-robots-shipping-relation-selected-printer-' .  $shippingMethod,  $selectedPrinter, '', false)) {
-            //  $message .=  $transportProductName . " has same transport agreement as before (" .  $transportAgreementId . "). ";
-        } else {
-            //  $message .=  $transportProductName . " (" .  $shippingMethod . ") now has shipping relation services " .  $transportAgreementId . ". ";
-        };
+    public static function logistra_get_service_partners()
+    {
+        self::check_security();
+        $shipping_method = sanitize_text_field($_REQUEST['shippingMethod']);
+        $country = WC()->customer->get_shipping_country();
+        $postcode = WC()->customer->get_shipping_postcode();
 
-        // Update the shipping method relation with serviced
-        if (!update_option('logistra-robots-shipping-relation-selected-print-time-' .  $shippingMethod,  $selectedPrintTime, '', false)) {
-            //  $message .=  $transportProductName . " has same transport agreement as before (" .  $transportAgreementId . "). ";
-        } else {
-            //  $message .=  $transportProductName . " (" .  $shippingMethod . ") now has shipping relation services " .  $transportAgreementId . ". ";
-        };
+        // If cant get this dont get service partners
+        if ($country === null) {
+            wp_send_json_error(array(
+                "message" => "Trenger å vite hvilket land pakken skal til for å hente utleveringssteder."
+            ));
+        }
+        if ($postcode === null) {
+            wp_send_json_error(array(
+                "message" => "Trenger å vite hvilken postkode pakken skal til for å hente utleveringssteder."
+            ));
+        }
 
-        // Update the shipping method relation with serviced
-        if (!update_option('logistra-robots-shipping-relation-selected-transfer-time-' .  $shippingMethod,  $selectedTransferTime, '', false)) {
-            //  $message .=  $transportProductName . " has same transport agreement as before (" .  $transportAgreementId . "). ";
-        } else {
-            //  $message .=  $transportProductName . " (" .  $shippingMethod . ") now has shipping relation services " .  $transportAgreementId . ". ";
-        };
 
-        $message = "Oppdatert fraktmetode " .  $transportProductName;
+        require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-helpers.php';
+        $shipping = Logistra_Robots_Helpers::get_method_and_instance_from_shipping_method($shipping_method);
+        $carrier = Logistra_Robots_Helpers::get_carrier_for_shipment_method($shipping['method_id'], $shipping['instance_id']);
+
+        require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-cargonizer.php';
+
+        $logistra_cargonizer = new Logistra_Robots_Cargonizer();
+
+        $service_partners = $logistra_cargonizer->get_service_partners($country, $postcode, $carrier);
+        $service_partners['carrier'] = $carrier;
+
+        wp_send_json_success($service_partners);
+    }
+
+    public static function logistra_get_shipping_method()
+    {
+        self::check_security();
+        $orderId = sanitize_text_field($_REQUEST['orderId']);
+
+        require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-order.php';
+
+        $logistra_order = new Logistra_Robots_Order($orderId);
+        $consignments = $logistra_order->order_to_consignments();
+
+        $readyConsigments = Logistra_Robots_Backend::create_consignments($consignments);
+
+        $logistra_order->handle_created_consignments($readyConsigments);
+
         wp_send_json_success(array(
-            'message' =>  $message,
+            'orderId' => $orderId,
+            'error' => $logistra_order->error,
+            'messages' => $logistra_order->messages
         ));
     }
 
-    private static  function check_security()
+    /* PRIVATE METHODS */
+
+    private static function check_security()
     {
         check_ajax_referer('randomTextForLogistraIntegration', 'security');
+    }
+
+    private static function check_field($requestVariableName)
+    {
+        $variable = sanitize_text_field($_REQUEST[$requestVariableName]);
+        if ($variable === "null" || $variable === "undefined" || $variable === "") {
+            $variable = null;
+        };
+        if ($variable === "true") {
+            $variable = 'yes';
+        };
+        if ($variable === "false") {
+            $variable = 'no';
+        };
+        return $variable;
     }
 } // End class AJAX
 new Ajax();

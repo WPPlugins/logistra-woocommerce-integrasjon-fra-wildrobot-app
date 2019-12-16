@@ -81,7 +81,9 @@ class Logistra_Robots_Cargonizer
                 $printers = array_merge($printers, $array["printer"]);
             }
         }
-        return $printers;
+        $unique_printers = self::better_array_unique($printers);
+        update_option('logistra-robots-printers',  wp_json_encode($unique_printers));
+        return $unique_printers;
     }
 
     private static function get_fallback_service_partner()
@@ -121,5 +123,27 @@ class Logistra_Robots_Cargonizer
             return self::$logistra_cargonizer_url_docker;
         }
         return self::$logistra_cargonizer_url_prod;
+    }
+
+    private static function better_array_unique($array, $keep_key_assoc = false)
+    {
+        $duplicate_keys = array();
+        $tmp = array();
+
+        foreach ($array as $key => $val) {
+            // convert objects to arrays, in_array() does not support objects
+            if (is_object($val))
+                $val = (array) $val;
+
+            if (!in_array($val, $tmp))
+                $tmp[] = $val;
+            else
+                $duplicate_keys[] = $key;
+        }
+
+        foreach ($duplicate_keys as $key)
+            unset($array[$key]);
+
+        return $keep_key_assoc ? $array : array_values($array);
     }
 }

@@ -22,11 +22,13 @@
  */
 class Logistra_Robots_Backend
 {
-    private static $logistra_backend_url_prod = "https://backend.logistra.wildrobot.app"; // todo: Fix for prod
-    private static $logistra_backend_url_docker = "http://704df1e0.ngrok.io"; // Use ngrok if you are running the server on localhost
+    private static $logistra_backend_url_prod = "https://logistra-robots-backend.herokuapp.com";
+    // private static $logistra_backend_url_docker = "https://logistra-robots-backend-test.now.sh"; // Use ngrok if you are running the server on localhost
+    private static $logistra_backend_url_docker = "https://logistra-robots-backend-stage.herokuapp.com"; // Use ngrok if you are running the server on localhost
+    // private static $logistra_backend_url_docker = "http://7cc1d5da.ngrok.io"; // Use ngrok if you are running the server on localhost
     private static $logistra_backend_url_test = "http://localhost:3000";
-    private static $endpoint_service_partner = '/service_partners';
-    private static $endpoint_consignments = '/consignments';
+    private static $endpoint_service_partner = '/cargonizer/service_partners';
+    private static $endpoint_consignments = '/cargonizer/consignments';
 
     public static function get_service_partners($country, $postcode, $carrier)
     {

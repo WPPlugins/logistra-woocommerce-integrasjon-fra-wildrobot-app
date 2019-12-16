@@ -16,7 +16,7 @@
  * Plugin Name:       Freight Integration for Woocommerce & Logistra Cargonizer by WildRobot
  * Plugin URI:        https://logistra.wildrobot.app
  * Description:       Integration between WooCommerce and Logistra Cargonizer - Freight administration made easy!
- * Version:           1.1.9
+ * Version:           2.0.0
  * Author:            Robertosnap
  * Author URI:        https://wildrobot.app/logistra
  * License:           GPL-2.0+
@@ -24,9 +24,9 @@
  * Text Domain:       logistra-robots
  * Domain Path:       /languages
  * Requires at least: 5.1
- * ested up to: 5.2.2
+ * ested up to: 5.3
  * WC requires at least: 3.0.0
- * WC tested up to: 3.7.0
+ * WC tested up to: 3.8.1
  */
 
 // If this file is called directly, abort.
@@ -39,7 +39,7 @@ if (!defined('WPINC')) {
  * Start at version 1.0.0 and use SemVer - https://semver.org
  * Rename this for your plugin and update it as you release new versions.
  */
-define('LOGISTRA_ROBOTS_PLUGIN_VERSION', '1.0.3');
+define('LOGISTRA_ROBOTS_PLUGIN_VERSION', '2.0.0');
 
 
 /**
@@ -99,7 +99,7 @@ function run_logistra_robots()
 	if (get_option('logistra-robots-apikey', null) === null || get_option('logistra-robots-apikey', null) === "") {
 		add_action('admin_notices', function () {
 			$class = 'notice notice-warning';
-			$message = __('Du må konfigurere Logistra Cargonizer. ', 'logistra-robots');
+			$message = __('Du må konfigurere Transport integrasjonen (Logistra WildRobot). ', 'logistra-robots');
 			$url = admin_url("admin.php?page=wc-settings&tab=logistra_robots_tab");
 			$link_text = __('Trykk her. ', 'logistra-robots');
 
@@ -108,23 +108,36 @@ function run_logistra_robots()
 	} else if (get_option('logistra-robots-senderid', null) === null || get_option('logistra-robots-senderid', null) === "") {
 		add_action('admin_notices', function () {
 			$class = 'notice notice-warning';
-			$message = __('Du må velge en avsender for dine transporter med Logistra Cargonizer. ', 'logistra-robots');
+			$message = __('Du må velge avsender for dine transporter (Logistra WildRobot).', 'logistra-robots');
 			$url = admin_url("admin.php?page=wc-settings&tab=logistra_robots_tab");
 			$link_text = __('Trykk her. ', 'logistra-robots');
 
 			printf('<div class="%1$s"><p>%2$s <a href="%3$s">%4$s</a></p></div>', esc_attr($class), esc_html($message), esc_url($url), esc_html($link_text));
 		});
 	} else if (get_option('logistra-robots-printer-default', null) === null || get_option('logistra-robots-printer-default', null) === "") {
-		add_action('admin_notices', function () {
-			$class = 'notice notice-warning';
-			$message = __('Du må velge en standard etikette skriver. ', 'logistra-robots');
-			$url = admin_url("admin.php?page=wc-settings&tab=logistra_robots_tab");
-			$link_text = __('Trykk her. ', 'logistra-robots');
+		// add_action('admin_notices', function () {
+		// 	$class = 'notice notice-warning';
+		// 	$message = __('Du må velge en standard etikette skriver for dine transporter (Logistra WildRobot)', 'logistra-robots');
+		// 	$url = admin_url("admin.php?page=wc-settings&tab=logistra_robots_tab");
+		// 	$link_text = __('Trykk her. ', 'logistra-robots');
 
-			printf('<div class="%1$s"><p>%2$s <a href="%3$s">%4$s</a></p></div>', esc_attr($class), esc_html($message), esc_url($url), esc_html($link_text));
-		});
+		// 	printf('<div class="%1$s"><p>%2$s <a href="%3$s">%4$s</a></p></div>', esc_attr($class), esc_html($message), esc_url($url), esc_html($link_text));
+		// });
 	}
-	// 
+
+	// Update version and maybe migrate user from version 1 to 2
+	// var_dump(get_option('logistra-robots-transport-agreements-hash', '1'));
+	if (get_option('logistra-robots-current-version') === false) {
+		update_option('logistra-robots-current-version', LOGISTRA_ROBOTS_PLUGIN_VERSION);
+		$proof_of_version_1 = get_option('logistra-robots-transport-agreements-hash');
+		if ($proof_of_version_1 !== false) {
+			$token_now_as_username =  get_option('logistra-robots-token');
+			if ($token_now_as_username !== false) {
+				update_option('logistra-robots-wildrobot-username', $token_now_as_username);
+				delete_option('logistra-robots-transport-agreements-hash');
+			}
+		}
+	}
 
 	$plugin = new Logistra_Robots();
 	$plugin->run();

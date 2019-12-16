@@ -38,8 +38,10 @@ class Logistra_Robots_Helpers
         $shipping  = self::get_method_and_instance_from_shipping_method($shp);
 
         $shippingMethodValues = array(
-            'product' =>  self::get_transport_product_for_shipping_method($shipping['method_id'], $shipping['instance_id']),
-            'productId' =>  self::get_transport_product_id_for_shipping_method($shipping['method_id'], $shipping['instance_id']),
+            // 'product' =>  self::get_transport_product_for_shipping_method($shipping['method_id'], $shipping['instance_id']),
+            'productIdentifier' =>  self::get_transport_product_indetifier_for_shipping_method($shipping['method_id'], $shipping['instance_id']),
+            'productCarrier' =>  self::get_transport_product_carrier_for_shipping_method($shipping['method_id'], $shipping['instance_id']),
+            // 'productId' =>  self::get_transport_product_id_for_shipping_method($shipping['method_id'], $shipping['instance_id']),
             'transportAgreementId' =>  self::get_transport_agreement_id_for_shipping_method($shipping['method_id'], $shipping['instance_id']),
             'services' =>  self::get_transport_services_for_shipping_method($shipping['method_id'], $shipping['instance_id']),
             'carrier' => self::get_carrier_for_shipment_method($shipping['method_id'], $shipping['instance_id']),
@@ -48,7 +50,7 @@ class Logistra_Robots_Helpers
             'selectedTransferTime' => self::get_transfer_time_for_shipping_method($shipping['method_id'], $shipping['instance_id']),
         );
 
-        $shippingMethodValues['transportAgreement'] = self::get_transport_agreement_for_shipping_method($shippingMethodValues['product']);
+        $shippingMethodValues['transportAgreement'] = self::get_transport_agreement_for_shipping_method($shippingMethodValues['productIdentifier']);
 
         return $shippingMethodValues;
     }
@@ -58,7 +60,12 @@ class Logistra_Robots_Helpers
         // if $shp is of type shipping method instance
         if ($shp instanceof WC_Order_Item_Shipping) {
             $method_id = $shp->get_method_id();
-            $instance_id = $shp->get_instance_id();
+            if ($method_id === "table_rate") {
+                $instance_id = $shp->get_instance_id() . "#" . $shp->get_method_title();
+            } else {
+
+                $instance_id = $shp->get_instance_id();
+            }
         } else {
             $shp_strings = explode(':', $shp);
             $method_id = $shp_strings[0];
@@ -110,21 +117,33 @@ class Logistra_Robots_Helpers
             $message .= __('Vennligst sett avsender før du sender ordre. ');
             $error = true;
         }
+
         // if (get_option('logistra-robots-printer-default', null) === null || get_option('logistra-robots-printer-default', null) === "" || get_option('logistra-robots-printer-default', null) === "null") {
         //     $message .= __('Vennligst sett standard etiketteskriver før du sender ordre. ');
         //     $error = true;
         // }
 
+        $order = wc_get_order($orderId);
         // Maybe check transport product for order
         if ($check_transport_product === null) {
-            $order = wc_get_order($orderId);
             foreach ($order->get_shipping_methods() as $shp) {
                 $shipping  = self::get_method_and_instance_from_shipping_method($shp);
-                $transport_product = self::get_transport_product_for_shipping_method($shipping['method_id'], $shipping['instance_id']);
+                $transport_product = self::get_transport_product_indetifier_for_shipping_method($shipping['method_id'], $shipping['instance_id']);
                 if ($transport_product === null || $transport_product === "" || $transport_product === "null") {
                     $message .= __('Frakmetoden til denne ordren har ingen transport produkt fra Logistra Cargonizer.');
                     $error = true;
                 }
+            }
+        }
+
+        // Check that we have a printer
+        foreach ($order->get_shipping_methods() as $shp) {
+            $shippingMethodValues = self::get_shipping_method_values($shp);
+            $hasSpesificPrinter = ($shippingMethodValues['printer'] !== null && $shippingMethodValues['printer'] !== "");
+            $printer = $hasSpesificPrinter ? $shippingMethodValues['printer'] : get_option('logistra-robots-printer-default', null);
+            if ($printer === "" || $printer === null || $printer ===  "null") {
+                $message .= __('Ingen spesifikk printer satt for fraktmetoden og ingen standard printer satt i instillinger.');
+                $error = true;
             }
         }
 
@@ -141,7 +160,6 @@ class Logistra_Robots_Helpers
         update_option('logistra-robots-sender-name', null, '', false);
         update_option('logistra-robots-printer-default', null, '', false);
         update_option('logistra-robots-transport-agreements', null, '', false);
-        update_option('logistra-robots-transport-agreements-hash', null, '', false);
         self::clear_all_shipping_method_relations();
     }
 
@@ -155,12 +173,26 @@ class Logistra_Robots_Helpers
             if (!empty($zones)) {
                 foreach ($zones as $zone) {
                     foreach ($zone['shipping_methods'] as $shipping_method) {
-                        update_option('logistra-robots-shipping-relation-' . $shipping_method->id . ':' . $shipping_method->instance_id, null, '', false);
-                        update_option('logistra-robots-shipping-relation-transport-agreement-' . $shipping_method->id . ':' . $shipping_method->instance_id, null, '', false);
-                        update_option('logistra-robots-shipping-relation-services-' . $shipping_method->id . ':' . $shipping_method->instance_id, null, '', false);
-                        update_option('logistra-robots-shipping-relation-selected-printer-' . $shipping_method->id . ':' . $shipping_method->instance_id, null, '', false);
-                        update_option('logistra-robots-shipping-relation-selected-print-time-' . $shipping_method->id . ':' . $shipping_method->instance_id, null, '', false);
-                        update_option('logistra-robots-shipping-relation-selected-transfer-time-' . $shipping_method->id . ':' . $shipping_method->instance_id, null, '', false);
+                        if ($shipping_method->id === "table_rate") {
+                            $rates = $shipping_method->get_shipping_rates();
+                            foreach ($rates as $rate) {
+                                $instance_id = $shipping_method->instance_id . '#' . $rate->rate_label;
+                                update_option('logistra-robots-shipping-relation-' . $shipping_method->id . ':' . $instance_id, null, '', false);
+                                update_option('logistra-robots-shipping-relation-transport-agreement-' . $shipping_method->id . ':' . $instance_id, null, '', false);
+                                update_option('logistra-robots-shipping-relation-services-' . $shipping_method->id . ':' . $instance_id, null, '', false);
+                                update_option('logistra-robots-shipping-relation-selected-printer-' . $shipping_method->id . ':' . $instance_id, null, '', false);
+                                update_option('logistra-robots-shipping-relation-selected-print-time-' . $shipping_method->id . ':' . $instance_id, null, '', false);
+                                update_option('logistra-robots-shipping-relation-selected-transfer-time-' . $shipping_method->id . ':' . $instance_id, null, '', false);
+                            }
+                            continue;
+                        }
+                        $instance_id = $shipping_method->instance_id;
+                        update_option('logistra-robots-shipping-relation-' . $shipping_method->id . ':' . $instance_id, null, '', false);
+                        update_option('logistra-robots-shipping-relation-transport-agreement-' . $shipping_method->id . ':' . $instance_id, null, '', false);
+                        update_option('logistra-robots-shipping-relation-services-' . $shipping_method->id . ':' . $instance_id, null, '', false);
+                        update_option('logistra-robots-shipping-relation-selected-printer-' . $shipping_method->id . ':' . $instance_id, null, '', false);
+                        update_option('logistra-robots-shipping-relation-selected-print-time-' . $shipping_method->id . ':' . $instance_id, null, '', false);
+                        update_option('logistra-robots-shipping-relation-selected-transfer-time-' . $shipping_method->id . ':' . $instance_id, null, '', false);
                     }
                 }
             }
@@ -187,17 +219,31 @@ class Logistra_Robots_Helpers
 
     public static function get_transport_agreement_for_shipping_method($transportProduct)
     {
-        $transport_agreements = json_decode(json_decode("\"" . get_option('logistra-robots-transport-agreements', json_encode(new stdClass())) . "\""));
-        $currentTransportAgreement = $transport_agreements->$transportProduct;
+        // $transport_agreements = json_decode(json_decode("\"" . get_option('logistra-robots-transport-agreements', json_encode(new stdClass())) . "\""));
+        $transport_agreements_encoded_from_js = get_option('logistra-robots-transport-agreements', wp_json_encode(new stdClass()));
+        // $js_to_php_hack = "\"" . $transport_agreements_encoded_from_js . "\"";
+        // $transport_agreements = json_decode(json_decode($js_to_php_hack, false,  50000), false, 50000);
+        // $test = $transport_agreements[0];    
+        $js_to_php_hack = stripslashes($transport_agreements_encoded_from_js);
+        $transport_agreements = json_decode($js_to_php_hack, true);
+        // $test = $transport_agreements[1]["identifier"];
+        // $test2 = $transport_agreements[1]["services"];
+        $currentTransportAgreement = null;
+        foreach ($transport_agreements as $transport_agreement) {
+            if ($transportProduct === $transport_agreement["identifier"]) {
+                $currentTransportAgreement = $transport_agreement;
+                break;
+            }
+        }
+        if ($currentTransportAgreement === null) {
+            throw new Error("Could not find transport agreement");
+        }
         return $currentTransportAgreement;
     }
 
     public static function get_carrier_for_shipment_method($shipping_method_id, $shipping_method_instance_id)
     {
-        $transportProduct = self::get_transport_product_for_shipping_method($shipping_method_id, $shipping_method_instance_id);
-        $pos = strpos($transportProduct, '_');
-        $carrier  = substr($transportProduct, 0, $pos);
-        return $carrier === "" ? null : $carrier;
+        return self::get_transport_product_carrier_for_shipping_method($shipping_method_id, $shipping_method_instance_id);
     }
 
     public static function get_transport_agreement_id_for_shipping_method($shipping_method_id, $shipping_method_instance_id)
@@ -212,10 +258,21 @@ class Logistra_Robots_Helpers
         return $option === "" ? null : $option;
     }
 
-    public static function get_transport_product_for_shipping_method($shipping_method_id, $shipping_method_instance_id)
+    // public static function get_transport_product_for_shipping_method($shipping_method_id, $shipping_method_instance_id)
+    // {
+    //     $option = get_option('logistra-robots-shipping-relation-' . $shipping_method_id . ':' . $shipping_method_instance_id, null);
+    //     return $option;
+    // }
+    public static function get_transport_product_indetifier_for_shipping_method($shipping_method_id, $shipping_method_instance_id)
     {
-        $option = get_option('logistra-robots-shipping-relation-' . $shipping_method_id . ':' . $shipping_method_instance_id, null);
-        return $option === "" ? null : $option;
+        $option = get_option('logistra-robots-shipping-relation-identifier' . $shipping_method_id . ':' . $shipping_method_instance_id, null);
+        return $option;
+    }
+
+    public static function get_transport_product_carrier_for_shipping_method($shipping_method_id, $shipping_method_instance_id)
+    {
+        $option = get_option('logistra-robots-shipping-relation-carrier' . $shipping_method_id . ':' . $shipping_method_instance_id, null);
+        return $option;
     }
 
     public static function get_transport_services_for_shipping_method($shipping_method_id, $shipping_method_instance_id)

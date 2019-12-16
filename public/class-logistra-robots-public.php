@@ -94,7 +94,7 @@ class Logistra_Robots_Public
 		 * class.
 		 */
 
-		wp_enqueue_style($this->plugin_name, plugin_dir_url(__FILE__) . 'css/logistra-robots-public.css', array(), $this->version, 'all');
+		// wp_enqueue_style($this->plugin_name, plugin_dir_url(__FILE__) . 'css/logistra-robots-public.css', array(), $this->version, 'all');
 	}
 
 	/**
@@ -105,35 +105,14 @@ class Logistra_Robots_Public
 	public function enqueue_scripts()
 	{
 
-		/**
-		 * This function is provided for demonstration purposes only.
-		 *
-		 * An instance of this class should be passed to the run() function
-		 * defined in Logistra_Robots_Loader as all of the hooks are defined
-		 * in that particular class.
-		 *
-		 * The Logistra_Robots_Loader will then create the relationship
-		 * between the defined hooks and the functions defined in this
-		 * class.
-		 */
-
-
-		wp_enqueue_script($this->plugin_name, plugin_dir_url(__FILE__) . 'js/logistra-robots-public.js', array('jquery'), $this->version, false);
-		// Vue cli outputs files different when running watch and building. Use path to check for file and URL to enqueue
-		if (file_exists(plugin_dir_path(__FILE__) . 'partials/vue/app.js')) {
-			$appjs = plugin_dir_url(__FILE__) . 'partials/vue/app.js';
-		} else if (!empty(glob(plugin_dir_path(__FILE__) . 'partials/vue/js/app*.js'))) {
-			$full_path = glob(plugin_dir_path(__FILE__) . 'partials/vue/js/app*.js')[0];
-			$app_pos = strpos($full_path, "app.");
-			$file_name = substr($full_path, $app_pos);
-			$appjs = plugin_dir_url(__FILE__) . 'partials/vue/js/' . $file_name;
-		} else {
-			var_dump("Cannot get JS files");
-		}
-		wp_enqueue_script($this->plugin_name . '-logistra-settings', $appjs, array('jquery'), $this->version, true);
+		/* 
+            react public.js
+        */
+		$publicJs = $this->get_hashed_js_dir_url('react', 'public');
+		wp_enqueue_script($this->plugin_name . '-logistra-public-js', $publicJs, null, $this->version, true);
 		wp_localize_script(
-			$this->plugin_name . '-logistra-settings',
-			'fromPHPstringsPublic',
+			$this->plugin_name . '-logistra-public-js',
+			'logistraRobotsPublic',
 			array(
 				'wc_ajax_url' => WC()->ajax_url(),
 				'security' => wp_create_nonce($this->securityNounce),
@@ -142,7 +121,20 @@ class Logistra_Robots_Public
 				'pickupPointCart' => get_option('logistra-robots-pickuppoint-cart', 'yes'),
 				'pickupPointCheckout' => get_option('logistra-robots-pickuppoint-checkout', 'yes'),
 				'closestServicePartner' => __('Velg nærmeste for meg', 'logistra-robots'),
+				'woocommercePageTitle' => site_url(),
 			)
 		);
+	}
+
+	public function get_hashed_js_dir_url($folder, $file)
+	{
+		if (!empty(glob(plugin_dir_path(__FILE__) . 'partials/' . $folder . '/' . $file . '*.js'))) {
+			$full_path = glob(plugin_dir_path(__FILE__) . 'partials/' . $folder . '/' . $file . '*.js')[0];
+			$app_pos = strpos($full_path, $file . ".");
+			$file_name = substr($full_path, $app_pos);
+			return plugin_dir_url(__FILE__) . 'partials/' . $folder . '/' . $file_name;
+		} else {
+			var_dump("Cannot get WildRobot JS files for => " . $folder . '/' . $file);
+		}
 	}
 }

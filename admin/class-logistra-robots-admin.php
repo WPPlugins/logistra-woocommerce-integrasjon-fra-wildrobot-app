@@ -75,6 +75,37 @@ class Logistra_Robots_Admin
         // Add box on edit order screen
         add_action('add_meta_boxes_shop_order', array($this, 'robots_logistra_box_send'));
         add_action('add_meta_boxes_shop_order', array($this, 'robots_logistra_box_return'));
+
+
+        // Add SubMenu 
+        add_action('admin_menu', array($this, 'robots_logistra_submenu_page'), 99);
+
+        // Send order when proccessed
+        add_action('woocommerce_order_status_completed', array($this, 'send_order'), 99);
+    }
+
+    public function send_order($order_id)
+    {
+        $send_order_on_complete_order = get_option('logistra-robots-setting-send-consignment-on-complete-order', null) === 'yes';
+        if ($send_order_on_complete_order) {
+            try {
+                require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-order.php';
+
+                $logistra_order = new Logistra_Robots_Order($order_id);
+                $consignments = $logistra_order->order_to_consignments(null, null);
+
+                $createConsignmentResponse = Logistra_Robots_Backend::create_consignments($consignments);
+
+                $logistra_order->handle_created_consignments($createConsignmentResponse);
+            } catch (Exception $e) {
+                echo 'Caught exception: ',  $e->getMessage(), "\n";
+            }
+        }
+    }
+
+    public function robots_logistra_submenu_page()
+    {
+        add_submenu_page('woocommerce', 'Transport', 'Transport', 'manage_options', admin_url("admin.php?page=wc-settings&tab=logistra_robots_tab"));
     }
 
     public function robots_logistra_box_send()
@@ -89,7 +120,7 @@ class Logistra_Robots_Admin
         );
     }
 
-       public function robots_logistra_box_return()
+    public function robots_logistra_box_return()
     {
         add_meta_box(
             'logistra_robots_return',
@@ -108,10 +139,10 @@ class Logistra_Robots_Admin
         // To show if order has been sent
         $sent = (get_post_meta($order_id, 'logistra-robots-sent', true) == 'yes') ? "true" : "false";
 
-        echo "<div class='logistra-robots-send-order' data-id=" . $order_id . " data-sent=" . $sent . "></div>";
+        echo "<div class='logistra-robots-send-order' data-id=" . $order_id . " data-sent=" . $sent . " ></div>";
     }
 
-     public function robots_logistra_box_content_return()
+    public function robots_logistra_box_content_return()
     {
         $order_id = intval($_GET['post']);
 
@@ -144,14 +175,6 @@ class Logistra_Robots_Admin
         echo '<p><strong>' . __('Utleveringssted') . ':</strong> ' . get_post_meta($order->get_id(), '_shipping_service_partner', true) . '</p>';
     }
 
-    /**
-     * These buttons will be controlled by VUE. They are instanced with vue\src\main.js and controlled vue\src\sendOrderButton.vue
-     * 
-     *
-     * @param  mixed $order
-     *
-     * @return void
-     */
     function sendOrderAction($order)
     {
         // We need to attach some data to the DOM element to instantiate the VUE components correctly and wihtout extra backend calls
@@ -177,7 +200,8 @@ class Logistra_Robots_Admin
             return;
         }
 
-        echo "<div id='logistra-settings'>Loading</div>";
+        echo "<div id='logistra-robot-react-settings-app'>Loading...</div>";
+        // echo "<div class='logistra-robots-send-order' data-id=12 data-sent=true></div>";
     }
 
     /* When shipment method is delete, clean up the option. */
@@ -193,20 +217,7 @@ class Logistra_Robots_Admin
      */
     public function enqueue_styles()
     {
-
-        /**
-         * This function is provided for demonstration purposes only.
-         *
-         * An instance of this class should be passed to the run() function
-         * defined in Logistra_Robots_Loader as all of the hooks are defined
-         * in that particular class.
-         *
-         * The Logistra_Robots_Loader will then create the relationship
-         * between the defined hooks and the functions defined in this
-         * class.
-         */
-
-        wp_enqueue_style($this->plugin_name, plugin_dir_url(__FILE__) . 'css/logistra-robots-admin.css', array(), $this->version, 'all');
+        // wp_enqueue_style($this->plugin_name, plugin_dir_url(__FILE__) . 'css/logistra-robots-admin.css', array(), $this->version, 'all');
     }
 
     /**
@@ -216,142 +227,67 @@ class Logistra_Robots_Admin
      */
     public function enqueue_scripts()
     {
+        $php_to_js_variables = array(
+            'wc_ajax_url' => WC()->ajax_url(),
+            'security' => wp_create_nonce($this->securityNounce),
+            'apikey' => get_option('logistra-robots-apikey', null),
+            'token' => get_option('logistra-robots-token', null),
+            'wildrobotUsername' => get_option('logistra-robots-wildrobot-username', null),
+            'settingsCurrentTab' => get_option('logistra-robots-settings-current-tab', null),
+            'senderid' => get_option('logistra-robots-senderid', null),
+            'senderName' => get_option('logistra-robots-sender-name', null),
+            'woocommercePageTitle' => site_url(),
+            'woocommerceShopName' => get_bloginfo("name"),
+            // 'transportAgreements' => get_option('logistra-robots-transport-agreements', wp_json_encode(new stdClass())),
+            // 'transportAgreementsHash' => get_option('logistra-robots-transport-agreements-hash', null),
+            'printerDefault' => get_option('logistra-robots-printer-default', null),
+            'printerInterval' => get_option('logistra-robots-printer-interval', null),
+            'printerIntervalTime' => get_option('logistra-robots-printer-interval-time', null),
+            'completeOrder' => get_option('logistra-robots-setting-complete-order', null),
+            'sendConsignmentOnCompleteOrder' => get_option('logistra-robots-setting-send-consignment-on-complete-order', null),
+            'printers' => json_encode(get_option('logistra-robots-printers', wp_json_encode(array()))),
+            'pickupPointCart' => get_option('logistra-robots-pickuppoint-cart', 'yes'),
+            'pickupPointCheckout' => get_option('logistra-robots-pickuppoint-checkout', 'yes'),
+            'addOrgNameToOrder' => get_option('logistra-robots-add-org-name-to-order', 'no'),
+            'staticWeightOnOrders' => get_option('logistra-robots-static-weight-on-orders', 'no'),
+            'staticWeightInKg' => get_option('logistra-robots-static-weight-in-kg', 0),
+            'transferMethod' => get_option('logistra-robots-selected-transfer-method', null),
+            'transferTime' => get_option('logistra-robots-selected-transfer-time',  null),
+            'woocommerceEmail' => get_option('admin_email'),
+            'consignmentDescriptionProductNames' => get_option('logistra-robots-consignment-description-product-names', null),
+            'returnAddress1' => get_option('logistra-robots-return-address-address1', ""),
+            'returnAddress2' => get_option('logistra-robots-return-address-address2', ""),
+            'returnCity' => get_option('logistra-robots-return-address-city', ""),
+            'returnCountry' => get_option('logistra-robots-return-address-country', ""),
+            'returnPostcode' => get_option('logistra-robots-return-address-postcode', ""),
+        );
 
-        /**
-         * This function is provided for demonstration purposes only.
-         *
-         * An instance of this class should be passed to the run() function
-         * defined in Logistra_Robots_Loader as all of the hooks are defined
-         * in that particular class.
-         *
-         * The Logistra_Robots_Loader will then create the relationship
-         * between the defined hooks and the functions defined in this
-         * class.
-         */
 
-        wp_enqueue_script($this->plugin_name . '-stripe', "https://js.stripe.com/v3/", array('jquery'), $this->version, false);
-        wp_enqueue_script($this->plugin_name . '-admin', plugin_dir_url(__FILE__) . 'js/logistra-robots-admin.js', array('jquery'), $this->version, false);
-
-        // Vue cli outputs files different when running watch and building. Use path to check for file and URL to enqueue
-        if (file_exists(plugin_dir_path(__FILE__) . 'partials/logistra-settings/app.js')) {
-            $appjs = plugin_dir_url(__FILE__) . 'partials/logistra-settings/app.js';
-        } else if (!empty(glob(plugin_dir_path(__FILE__) . 'partials/logistra-settings/js/app*.js'))) {
-            $full_path = glob(plugin_dir_path(__FILE__) . 'partials/logistra-settings/js/app*.js')[0];
-            $app_pos = strpos($full_path, "app.");
-            $file_name = substr($full_path, $app_pos);
-            $appjs = plugin_dir_url(__FILE__) . 'partials/logistra-settings/js/' . $file_name;
-        } else {
-            var_dump("Cannot get JS files");
+        /* 
+            Settings.js
+        */
+        if (array_key_exists('tab', $_GET) && $_GET["tab"] === "logistra_robots_tab") {
+            wp_enqueue_script($this->plugin_name . '-stripe', "https://js.stripe.com/v3/", null, $this->version, false);
         }
 
-        wp_enqueue_script($this->plugin_name . '-logistra-settings', $appjs, array('jquery'), $this->version, true);
+        $adminJs = $this->get_hashed_js_dir_url('react', 'admin');
+        wp_enqueue_script($this->plugin_name . '-logistra-admin-js', $adminJs, null, $this->version, true);
         wp_localize_script(
-            $this->plugin_name . '-logistra-settings',
-            'logistraSettings',
-            array(
-                'wc_ajax_url' => WC()->ajax_url(),
-                'security' => wp_create_nonce($this->securityNounce),
-                'apikey' => get_option('logistra-robots-apikey', null),
-                'token' => get_option('logistra-robots-token', null),
-                'settingsCurrentTab' => get_option('logistra-robots-settings-current-tab', null),
-                'senderid' => get_option('logistra-robots-senderid', null),
-                'senderName' => get_option('logistra-robots-sender-name', null),
-                'woocommercePageTitle' => site_url(),
-                'woocommerceShopName' => get_bloginfo("name"),
-                'transportAgreementsHash' => get_option('logistra-robots-transport-agreements-hash', null),
-                'transportAgreements' => "\"" . get_option('logistra-robots-transport-agreements', json_encode(new stdClass())) . "\"", // Objects will be JSON.parsed() two times in main.js
-                'printerDefault' => get_option('logistra-robots-printer-default', null),
-                'printerInterval' => get_option('logistra-robots-printer-interval', null),
-                'printerIntervalTime' => get_option('logistra-robots-printer-interval-time', null),
-                'settingCompleteOrder' => get_option('logistra-robots-setting-complete-order', null),
-                'apikeyLabel' => __('Logistra Cargonizer API nøkkel🔑', 'logistra-robots'),
-                'apikeyPlaceholder' => __('Kopier/lim inn inn din API nøkkel fra Logistra Cargonizer', 'logistra-robots'),
-                'apikeyTip' => __('Før vi kan sende noen forsendelser trenger du et abonnement hos Logistra på EDI løsningen Cargonizer (https://logistra.no). Når du har opprettet kontoen vil du finne API nøkkelen i Cargonizers Innstillinger (https://cargonizer.no/profile).', 'logistra-robots'),
-                'save' => __('Lagre 💾', 'logistra-robots'),
-                'saved' => __('Alt er lagret 😊', 'logistra-robots'),
-                'saveing' => __('Lagrer 🤔', 'logistra-robots'),
-                'update' => __('Oppdater 🌀', 'logistra-robots'),
-                'error' => __('Feil oppsto 🤕', 'logistra-robots'),
-                'send' => __('Send 📧', 'logistra-robots'),
-                'sendAgain' => __('Send ⚠️', 'logistra-robots'),
-                'overrideTransportProduct' => __('Overstyr fraktprodukt', 'logistra-robots'),
-                'sendTip' => __('Sender ordre til Cargonizer for transportbehandling.', 'logistra-robots'),
-                'selectWebshop' => __('Logistra avsender 🏬', 'logistra-robots'),
-                'selectWebshopTip' => __('Dette er avsenderkontoen din i Cargonizer som du ønsker å sende på vegne av.', 'logistra-robots'),
-                'selectWebshopNoneSelected' => __('Velg konto 🤷‍', 'logistra-robots'),
-                'selectNewSender' => __('Endre avsenderkonto 👉', 'logistra-robots'),
-                'assignTransportAgreements' => __('Her kobler du fraktmetoder som dine kunder velger i nettbutikken mot frakt-alternativ som for eksempel MyPack Collect fra PostNord. Noen frakprodukter har nyttige tjenester, slik som varslingstjenester, da popper dette opp og du kan valgfritt skru disse på som standard. Du kan også overstyre om du ønsker en spesefikk printer for enkelte frakt-alternativ, tidspunkt for print eller tidspunkt for videre overføring fra Cargonizer til transportør på hvert transportprodukt. Det du registrerer her vil altså overstyre det du som standard innstillinger (velges senere i oppsettet) for akkurat denne fraktmetoden og transportalternativ. Snedig 😎', 'logistra-robots'),
-                'assignTransportAgreementsTip' => __('Koble fraktmetoder fra nettbutikken med transportalternativ i Cargonizer.', 'logistra-robots'),
-                'updateTransportAgreements' => __('Oppdater transport-alternativ 🧐', 'logistra-robots'),
-                'amountTransportAgreements' => __('Du har %AMOUNT% transport-alternativ å velge mellom', 'logistra-robots'),
-                'transportAgreementNeedUpdate' => __('Vi trenger å hente dine transport-alternativ fra Cargonizer 🚛', 'logistra-robots'),
-                'transportAgreementGetLastest' => __('Verifiser transportavtaler i Cargonizer 🔮', 'logistra-robots'),
-                'transportAgreementIsLatest' => __('Dine lagrede transport-avtaler er de nyeste ✔️', 'logistra-robots'),
-                'transportAgreementNotLatest' => __('⚠️ Dine transport-avtaler har endret seg. TRYKK HER for å lagre de nye transport-alternativene ⚠️', 'logistra-robots'),
-                'createShippingMethods' => __('Du har ingen leveransemetoder i nettbutikken din. Lag dette under Woocommerce -> instillinger -> Frakt 🤖', 'logistra-robots'),
-                'choosePrinter' => __('Velg standard etiketteskriver/printer 🖨️ Denne brukes om ikke annet er definert per frakt-alternativ.', 'logistra-robots'),
-                'choosePrinterInterval' => __('Velg når du ønsker at fraktetikett printes 🧻', 'logistra-robots'),
-                'printerIntevalNow' => __('Ved opprettelse', 'logistra-robots'),
-                'printerIntevalInterval' => __('Velg intervall', 'logistra-robots'),
-                'printerIntevalTime' => __('Klokkeslett', 'logistra-robots'),
-                'transferIntevalTime' => __('Klokkeslett', 'logistra-robots'),
-                'transferIntevalNone' => __('Ingen overføring (gjør dette selv)', 'logistra-robots'),
-                'printerIntevalManual' => __('Velg manuelt', 'logistra-robots'),
-                'completeOrderWhenCreatingTransport' => __('Fullføre ordre ved opprettelse av fraktoppdrag? 💁🏻', 'logistra-robots'),
-                'completeOrderWhenCreatingTransportTip' => __('Når du sender ordre til Cargonizer, skal vi fullføre ordre i Woocommerce samtidig?', 'logistra-robots'),
-                'pickupPointCart' => get_option('logistra-robots-pickuppoint-cart', 'yes'),
-                'choosePickupPointCart' => __('Valg av utleveringssted i handlekurven? 🛒', 'logistra-robots'),
-                'choosePickupPointCartTip' => __('Henter eventuelt utleveringsteder / PickupPoints tilknyttet fraktmetoden kunden har valgt når kunden er i handlekurven. Som standard hentes utleveringsstedet nærmest mottakerens adresse, men om dette alternativet aktiveres kan kunden velge det utleveringsstedet som er best for dem selv. Kan vises både i handlekurv og kasse uavhengig av hverandre.', 'logistra-robots'),
-                'pickupPointCheckout' => get_option('logistra-robots-pickuppoint-checkout', 'yes'),
-                'choosePickupPointCheckout' => __('Velge utleveringssted i kassen? 📇', 'logistra-robots'),
-                'choosePickupPointCheckoutTip' => __('Henter eventuelt utleveringsteder / PickupPoints tilknyttet fraktmetoden kunden har valgt i kassen. Som standard hentes utleveringsstedet nærmest mottakerens adresse, men om dette alternativet aktiveres kan kunden velge det opphentingstedet som er best for dem selv. Kan vises både i handlekurv og kasse uavhengig av hverandre.', 'logistra-robots'),
-                'addOrgNameToOrder' => get_option('logistra-robots-add-org-name-to-order', 'no'),
-                'staticWeightOnOrders' => get_option('logistra-robots-static-weight-on-orders', 'no'),
-                'staticWeightInKg' => get_option('logistra-robots-static-weight-in-kg', 0),
-                'addOrgNameToOrderText' => __('Legg til bedriftens navn på fraktoppdraget? 🧀', 'logistra-robots'),
-                'addOrgNameToOrderTextTip' => __('Kreves for enkelte fraktalternativ. Prøver å hente det fra ordre om kunde har skrevet det i kassen eller på kunde dersom du har en utvidelse som legger dette til på kundekortet.', 'logistra-robots'),
-                'staticWeightOnOrdersText' => __('Standard vekt på ordre? 🐋', 'logistra-robots'),
-                'staticWeightOnOrdersTextTip' => __('De fleste transportører krever at du oppgir en vekt på forsendelsen. Om dere har registrert vekt på deres produkter i WooCommerce så trenger dere ikke huke av for dette, men om dere ikke har registrert vekten på deres produkter så kan dere sette en standard vekt på forsendelsen her. Alt gods sendt med de fleste transportører veies og måles også av transportør selv på terminal.', 'logistra-robots'),
-                'staticWeightInKgText' => __('Standard vekt i kg.', 'logistra-robots'),
-                'createReturn' => __('Lag retur-forsendelse', 'logistra-robots'),
-                'notSent' => __('Ikke sendt 🙅‍♀️', 'logistra-robots'),
-                'returnTextTip' => __('Lag en retur forsendelse som du kan gi til kunde om de ønsker å returnere varer.', 'logistra-robots'),
-                'chooseReturnTransport' => __('Velg retur fraktmetode', 'logistra-robots'),
-                'chooseSendTransport' => __('Velg annen fraktmetode', 'logistra-robots'),
-                'chooseTransferMethod' => __('Velg når fraktinformasjonen fra en ordre skal overføres fra Cargonizer til transportøren 🚛 Denne er relativ til printtidspunktet.', 'logistra-robots'),
-                'chooseTransferMethodTip' => __('Noen nettbutikker trenger egne overføringstidspunkter for fraktinformasjonen. Dette kan være for å sammle opp flere forsendelser så det blir billigere eller at visse type frakt skal komme på riktig forsendelsestidspunkt.', 'logistra-robots'),
-                'transferMethodNow' => __('Fortløpende', 'logistra-robots'),
-                'transferMethodTime' => __('Klokkeslett etter print', 'logistra-robots'),
-                'transferMethodManual' => __('Manuelt', 'logistra-robots'),
-                'transferMethodInterval' => __('Interval', 'logistra-robots'),
-                'chooseTime' => __('Velg tid 🧭', 'logistra-robots'),
-                'updateTime' => __('Oppdater 🖨', 'logistra-robots'),
-                'updateTransfer' => __('Oppdater 🚛', 'logistra-robots'),
-                'selectedTransferMethod' => get_option('logistra-robots-selected-transfer-method', null),
-                'selectedTransferTime' => get_option('logistra-robots-selected-transfer-time',  null),
-                'selectedPrinterText' => __('Printer', 'logistra-robots'),
-                'selectedPrinterTimeText' => __('Print tidspunk 🖨', 'logistra-robots'),
-                'selectedTransferTimeText' => __('Overføring tidspunk 🚛', 'logistra-robots'),
-                'billingEmail' => __('Epost', 'logistra-robots'),
-                'billingEmailPlaceholder' => __('Registrer ...', 'logistra-robots'),
-                'woocommerceEmail' => get_option('admin_email'),
-                'card' => __('Kort', 'logistra-robots'),
-                'wildRobotApiKey' => __('WildRobot API nøkkel', 'logistra-robots'),
-                'wildRobotApiKeyCareful' => __('Ikke endre denne om du ikke vet hva du gjør. Du kan miste tilkoblingen til abonnementet ditt.', 'logistra-robots'),
-                'connectionWarning1' => __("Du har tidligere etablert forbindelse. Det kan være en server som ikke kan nås.", 'logistra-robots'),
-                'connectionWarning2' => __("Fant ingen tidligere forbindelser, prøver derfor å lage en ny for denne nettbutikken.", 'logistra-robots'),
-                'connectionEstablished' => __("Forbindelse etablert", 'logistra-robots'),
-                'chooseNewSender' => __("Din tidligere avsender er ikke lenger en del av dine valg på denne API nøkkel. Vennligst velg en ny avsender.", 'logistra-robots'),
-                'overrideTransportProductTip' => __("Overstyr transport produkt for denne ordren.", 'logistra-robots'),
-                'overrideTransportProductMessage' => __("Overstyrer transport produkt for denne ordren.", 'logistra-robots'),
-                'choosePrinterNullOption' => __("-- Velg en printer --", 'logistra-robots'),
-                'noPrinterFound' => __("-- Fant ingen printer, kontakt Logistra --", 'logistra-robots'),
-                'chooseSenderBefore' => __("🔔Du må velge avsender før vi kan hente dine transport produkter. 🔔", 'logistra-robots'),
-                'registerApiKeyBefore' => __("🔔Du må registre API nøkkel til Logistra Cargonizer.🔔", 'logistra-robots'),
-                'consignmentDescriptionProductNamesDesc' => __("Produktnavn på transportetikette.", 'logistra-robots'),
-                'consignmentDescriptionProductNamesTip' => __("Skriv alle produktnavn på transportetikette.", 'logistra-robots'),
-                'consignmentDescriptionProductNames' => get_option('logistra-robots-consignment-description-product-names', null),
-            )
+            $this->plugin_name . '-logistra-admin-js',
+            'logistraRobotsAdmin',
+            $php_to_js_variables
         );
+    }
+
+    public function get_hashed_js_dir_url($folder, $file)
+    {
+        if (!empty(glob(plugin_dir_path(__FILE__) . 'partials/' . $folder . '/' . $file . '*.js'))) {
+            $full_path = glob(plugin_dir_path(__FILE__) . 'partials/' . $folder . '/' . $file . '*.js')[0];
+            $app_pos = strpos($full_path, $file . ".");
+            $file_name = substr($full_path, $app_pos);
+            return plugin_dir_url(__FILE__) . 'partials/' . $folder . '/' . $file_name;
+        } else {
+            var_dump("Cannot get WildRobot JS files for => " . $folder . '/' . $file);
+        }
     }
 }

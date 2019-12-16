@@ -3,10 +3,10 @@ Contributors: robertosnap
 Donate link: https://wildrobot.app/logistra
 Tags: Cargonizer, Logistra, WildRobot, Frakt, Fraktguide, Bring, Postnord, Posten, helthjem, DHL Express, Schenker, Nor Lines, Ramberg Transport, Toten Transport
 Requires at least: 5.1
-Tested up to: 5.2.2
-Stable tag: 5.2
+Tested up to: 5.3
+Stable tag: 5.3
 WC requires at least: 3.0.0
-WC tested up to: 3.7.0
+WC tested up to: 3.8.1
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -40,9 +40,14 @@ Features
 
 == Changelog ==
 
-
-= 1.1.8 =
-* Fixed an error where it complained on getting order id directly.
+= 2.0.0 =
+* Backend rewritten
+* Frontend rewritten with React hooks.
+* Restarted changelog, many new features.
+* Added general option to send freight on complete.
+* Added return address
+* Simple Shipping rate plugin from Woocommerce support
+* Added advanced setting
 
 = 1.1.8 =
 * Fixed properly scoping css admin.
