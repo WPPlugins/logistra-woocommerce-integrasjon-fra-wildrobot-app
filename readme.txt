@@ -40,6 +40,34 @@ Features
 
 == Changelog ==
 
+= 2.0.8 =
+* Fix logs display
+
+= 2.0.7 =
+* Added logging
+* Added plausible fix to not require transport agreement for overriden orders.
+
+= 2.0.6 =
+* Added default country code to "NO" (NORWAY) when sending orders and nothign specsified.
+* Added logging
+
+= 2.0.5 =
+* Added freight booking manual activation
+
+= 2.0.4 =
+* Fixed better handlign of tabel rate if useing if but not integrating it.
+* Fixed order meta getters.
+
+= 2.0.3 =
+* Fix for table rates with empty label. Should not show up.
+* Added setting to control table rates on each line or as a sum.
+
+= 2.0.2 =
+* Fixed smaller order list buttons
+
+= 2.0.1 =
+* Fix where UI bugs when no transport agreements.
+
 = 2.0.0 =
 * Backend rewritten
 * Frontend rewritten with React hooks.

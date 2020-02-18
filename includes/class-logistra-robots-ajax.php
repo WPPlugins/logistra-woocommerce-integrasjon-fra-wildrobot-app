@@ -207,15 +207,29 @@ class Ajax
         $staticWeightOnOrders = sanitize_text_field($_REQUEST['staticWeightOnOrders']);
         $staticWeightInKg = sanitize_text_field($_REQUEST['staticWeightInKg']);
         $consignmentDescriptionProductNames = sanitize_text_field($_REQUEST['consignmentDescriptionProductNames']);
+        $useTableRateIntegration = sanitize_text_field($_REQUEST['useTableRateIntegration']);
+        $activatedManualPickup = sanitize_text_field($_REQUEST['activatedManualPickup']);
 
-        if (!update_option('logistra-robots-setting-complete-order', $completeOrder === "true" ? 'yes' : 'no', '', false)) { }
-        if (!update_option('logistra-robots-setting-send-consignment-on-complete-order', $sendConsignmentOnCompleteOrder === "true" ? 'yes' : 'no', '', false)) { }
-        if (!update_option('logistra-robots-pickuppoint-cart', $pickupPointCart === "true" ? 'yes' : 'no', '', false)) { }
-        if (!update_option('logistra-robots-pickuppoint-checkout', $pickupPointCheckout === "true" ? 'yes' : 'no', '', false)) { }
-        if (!update_option('logistra-robots-add-org-name-to-order', $addOrgNameToOrder === "true" ? 'yes' : 'no', '', false)) { }
-        if (!update_option('logistra-robots-static-weight-on-orders', $staticWeightOnOrders === "true" ? 'yes' : 'no', '', false)) { }
-        if (!update_option('logistra-robots-static-weight-in-kg', $staticWeightInKg, '', false)) { }
-        if (!update_option('logistra-robots-consignment-description-product-names', $consignmentDescriptionProductNames === "true" ? 'yes' : 'no', '', false)) { }
+        if (!update_option('logistra-robots-setting-complete-order', $completeOrder === "true" ? 'yes' : 'no', '', false)) {
+        }
+        if (!update_option('logistra-robots-setting-send-consignment-on-complete-order', $sendConsignmentOnCompleteOrder === "true" ? 'yes' : 'no', '', false)) {
+        }
+        if (!update_option('logistra-robots-pickuppoint-cart', $pickupPointCart === "true" ? 'yes' : 'no', '', false)) {
+        }
+        if (!update_option('logistra-robots-pickuppoint-checkout', $pickupPointCheckout === "true" ? 'yes' : 'no', '', false)) {
+        }
+        if (!update_option('logistra-robots-add-org-name-to-order', $addOrgNameToOrder === "true" ? 'yes' : 'no', '', false)) {
+        }
+        if (!update_option('logistra-robots-static-weight-on-orders', $staticWeightOnOrders === "true" ? 'yes' : 'no', '', false)) {
+        }
+        if (!update_option('logistra-robots-static-weight-in-kg', $staticWeightInKg, '', false)) {
+        }
+        if (!update_option('logistra-robots-consignment-description-product-names', $consignmentDescriptionProductNames === "true" ? 'yes' : 'no', '', false)) {
+        }
+        if (!update_option('logistra-robots-use-table-rate-integration', $useTableRateIntegration === "true" ? 'yes' : 'no', '', false)) {
+        }
+        if (!update_option('logistra-robots-activated-manual-pickup', $activatedManualPickup === "true" ? 'yes' : 'no', '', false)) {
+        }
 
         wp_send_json_success(array(
             'message' => "Generelle instillinger oppdatert."
@@ -412,9 +426,13 @@ class Ajax
             if (!empty($zones)) {
                 foreach ($zones as $zone) {
                     foreach ($zone['shipping_methods'] as $shipping_method) {
-                        if ($shipping_method->id === "table_rate") {
+                        // Only table-rate
+                        if (get_option('logistra-robots-use-table-rate-integration') == "yes" && $shipping_method->id === "table_rate") {
                             $rates = $shipping_method->get_shipping_rates();
                             foreach ($rates as $rate) {
+                                if ($rate->rate_label == "") {
+                                    break;
+                                }
                                 $instance_id = $shipping_method->instance_id . '#' . $rate->rate_label;
                                 array_push($shippingMethodDTO, array(
                                     'name' => $zone['zone_name'] . ' - ' . $shipping_method->title . ' # ' . $rate->rate_label,
@@ -428,17 +446,18 @@ class Ajax
                                 ));
                             }
                             continue;
+                        } else {
+                            array_push($shippingMethodDTO, array(
+                                'name' => $zone['zone_name'] . ' - ' . $shipping_method->title,
+                                'id' => $shipping_method->id . ':' . $shipping_method->instance_id,
+                                'rel' => get_option('logistra-robots-shipping-relation-identifier' . $shipping_method->id . ':' . $shipping_method->instance_id, null),
+                                'transportAgreementId' => get_option('logistra-robots-shipping-relation-transport-agreement-' . $shipping_method->id . ':' . $shipping_method->instance_id, null),
+                                'transportServices' => get_option('logistra-robots-shipping-relation-services-' . $shipping_method->id . ':' . $shipping_method->instance_id, null),
+                                'selectedPrinter' => get_option('logistra-robots-shipping-relation-selected-printer-' . $shipping_method->id . ':' . $shipping_method->instance_id, null),
+                                'selectedPrintTime' => get_option('logistra-robots-shipping-relation-selected-print-time-' . $shipping_method->id . ':' . $shipping_method->instance_id, null),
+                                'selectedTransferTime' => get_option('logistra-robots-shipping-relation-selected-transfer-time-' . $shipping_method->id . ':' . $shipping_method->instance_id, null),
+                            ));
                         }
-                        array_push($shippingMethodDTO, array(
-                            'name' => $zone['zone_name'] . ' - ' . $shipping_method->title,
-                            'id' => $shipping_method->id . ':' . $shipping_method->instance_id,
-                            'rel' => get_option('logistra-robots-shipping-relation-identifier' . $shipping_method->id . ':' . $shipping_method->instance_id, null),
-                            'transportAgreementId' => get_option('logistra-robots-shipping-relation-transport-agreement-' . $shipping_method->id . ':' . $shipping_method->instance_id, null),
-                            'transportServices' => get_option('logistra-robots-shipping-relation-services-' . $shipping_method->id . ':' . $shipping_method->instance_id, null),
-                            'selectedPrinter' => get_option('logistra-robots-shipping-relation-selected-printer-' . $shipping_method->id . ':' . $shipping_method->instance_id, null),
-                            'selectedPrintTime' => get_option('logistra-robots-shipping-relation-selected-print-time-' . $shipping_method->id . ':' . $shipping_method->instance_id, null),
-                            'selectedTransferTime' => get_option('logistra-robots-shipping-relation-selected-transfer-time-' . $shipping_method->id . ':' . $shipping_method->instance_id, null),
-                        ));
                     }
                 }
             }

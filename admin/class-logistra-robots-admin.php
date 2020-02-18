@@ -60,7 +60,7 @@ class Logistra_Robots_Admin
 
         add_filter('woocommerce_settings_tabs_array', array($this, 'addSettingsTab'), 90);
         add_action('woocommerce_settings_tabs_' . $this->setting_name . '_tab', array($this, 'settingsTab'));
-        add_action('woocommerce_admin_order_actions_start', array($this, 'sendOrderAction'));
+        add_action('woocommerce_admin_order_actions_end', array($this, 'sendOrderAction'));
         add_action('woocommerce_shipping_zone_method_deleted', array($this, 'deleteTransportRelation'), 10, 3);
 
         // Checkout field for service partner
@@ -139,7 +139,7 @@ class Logistra_Robots_Admin
         // To show if order has been sent
         $sent = (get_post_meta($order_id, 'logistra-robots-sent', true) == 'yes') ? "true" : "false";
 
-        echo "<div class='logistra-robots-send-order' data-id=" . $order_id . " data-sent=" . $sent . " ></div>";
+        echo "<div id='logistra-robots-send-order-content-box' data-id=" . $order_id . " data-sent=" . $sent . " ></div>";
     }
 
     public function robots_logistra_box_content_return()
@@ -149,7 +149,7 @@ class Logistra_Robots_Admin
         // To show if order has been sent
         $sent = (get_post_meta($order_id, 'logistra-robots-sent', true) == 'yes') ? "true" : "false";
 
-        echo "<div class='logistra-robots-return-order' data-id=" . $order_id . " data-sent=" . $sent . "></div>";
+        echo "<div id='logistra-robots-return-order-content-box' data-id=" . $order_id . " data-sent=" . $sent . "></div>";
     }
 
     public function display_tracking_in_email($fields, $sent_to_admin, $order)
@@ -182,7 +182,7 @@ class Logistra_Robots_Admin
         $sent = (get_post_meta($order->get_id(), 'logistra-robots-sent', true) == 'yes') ? "true" : "false";
         // To distiguish each button /vue instance
         $order_id = $order->get_id();
-        echo "<div class='logistra-robots-send-order' data-id=" . $order_id . " data-sent=" . $sent . "></div>";
+        echo "<div class='logistra-robots-send-order' data-id=" . $order_id . " data-sent=" . $sent . " ></div>";
     }
 
 
@@ -260,6 +260,8 @@ class Logistra_Robots_Admin
             'returnCity' => get_option('logistra-robots-return-address-city', ""),
             'returnCountry' => get_option('logistra-robots-return-address-country', ""),
             'returnPostcode' => get_option('logistra-robots-return-address-postcode', ""),
+            'useTableRateIntegration' => get_option('logistra-robots-use-table-rate-integration', null),
+            'activatedManualPickup' => get_option('logistra-robots-activated-manual-pickup', null),
         );
 
 

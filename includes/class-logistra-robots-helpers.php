@@ -60,10 +60,9 @@ class Logistra_Robots_Helpers
         // if $shp is of type shipping method instance
         if ($shp instanceof WC_Order_Item_Shipping) {
             $method_id = $shp->get_method_id();
-            if ($method_id === "table_rate") {
+            if (get_option('logistra-robots-use-table-rate-integration') == "yes" && $method_id === "table_rate") {
                 $instance_id = $shp->get_instance_id() . "#" . $shp->get_method_title();
             } else {
-
                 $instance_id = $shp->get_instance_id();
             }
         } else {
@@ -176,6 +175,9 @@ class Logistra_Robots_Helpers
                         if ($shipping_method->id === "table_rate") {
                             $rates = $shipping_method->get_shipping_rates();
                             foreach ($rates as $rate) {
+                                if ($rate->rate_label == "") {
+                                    break;
+                                }
                                 $instance_id = $shipping_method->instance_id . '#' . $rate->rate_label;
                                 update_option('logistra-robots-shipping-relation-' . $shipping_method->id . ':' . $instance_id, null, '', false);
                                 update_option('logistra-robots-shipping-relation-transport-agreement-' . $shipping_method->id . ':' . $instance_id, null, '', false);
@@ -235,9 +237,9 @@ class Logistra_Robots_Helpers
                 break;
             }
         }
-        if ($currentTransportAgreement === null) {
-            throw new Error("Could not find transport agreement");
-        }
+        // if ($currentTransportAgreement === null) {
+        //     throw new Error("Could not find transport agreement");
+        // }
         return $currentTransportAgreement;
     }
 

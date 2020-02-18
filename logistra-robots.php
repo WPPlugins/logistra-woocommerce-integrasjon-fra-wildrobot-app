@@ -8,17 +8,17 @@
  * registers the activation and deactivation functions, and defines a function
  * that starts the plugin.
  *
- * @link              https://wildrobot.app/logistra
+ * @link              https://www.wildrobot.app/cargonizer
  * @since             1.0.0
  * @package           Logistra_Robots
  *
  * @wordpress-plugin
  * Plugin Name:       Freight Integration for Woocommerce & Logistra Cargonizer by WildRobot
- * Plugin URI:        https://logistra.wildrobot.app
+ * Plugin URI:        https://www.wildrobot.app/cargonizer
  * Description:       Integration between WooCommerce and Logistra Cargonizer - Freight administration made easy!
- * Version:           2.0.0
+ * Version:           2.0.8
  * Author:            Robertosnap
- * Author URI:        https://wildrobot.app/logistra
+ * Author URI:        https://www.wildrobot.app
  * License:           GPL-2.0+
  * License URI:       http://www.gnu.org/licenses/gpl-2.0.txt
  * Text Domain:       logistra-robots
@@ -39,7 +39,7 @@ if (!defined('WPINC')) {
  * Start at version 1.0.0 and use SemVer - https://semver.org
  * Rename this for your plugin and update it as you release new versions.
  */
-define('LOGISTRA_ROBOTS_PLUGIN_VERSION', '2.0.0');
+define('LOGISTRA_ROBOTS_PLUGIN_VERSION', '2.0.8');
 
 
 /**

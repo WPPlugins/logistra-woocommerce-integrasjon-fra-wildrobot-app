@@ -133,17 +133,21 @@ class Logistra_Robots_Order
 
 
 
+
         // Start determining what Transport agreement to use
         foreach ($this->order->get_shipping_methods() as $shp) {
             $shippingMethodValues = Logistra_Robots_Helpers::get_shipping_method_values($shp);
             $autoTransfer = ($shippingMethodValues['selectedTransferTime'] === null) && (get_option('logistra-robots-selected-transfer-method', null) === "now") ? true : false;
+
+            $transport_agreement = $transportAgreementId != null ? $transportAgreementId : $shippingMethodValues["transportAgreementId"];
+            $product_id = $productId != null ? $productId : $shippingMethodValues["productIdentifier"];
 
             // build consigment array https://logistra.no/api-documentation/12-developers/16-api-consignments.html
             $consignments = array(
                 "consignment" => array(
                     (object) array(
                         '_attributes' => array(
-                            'transport_agreement' => $transportAgreementId != null ? $transportAgreementId : $shippingMethodValues["transportAgreementId"],
+                            'transport_agreement' =>  $transport_agreement,
                             'print' => false,
                             'estimate' => true // todo: implement freight cost calculation
                         ),
@@ -172,20 +176,25 @@ class Logistra_Robots_Order
                                 )
                             ),
                         ),
-                        'product' => $productId != null ? $productId : $shippingMethodValues["productIdentifier"],
+                        "booking_request" => get_option('logistra-robots-activated-manual-pickup', null) == "yes" ? true : false,
+                        'product' => $product_id,
                         "parts"      => array(
                             "consignee" => array(
-                                "number"   => apply_filters('logistra_robots_parts_cosignee_number', (string) $this->order->data['customer_id'], $this->order),
+                                "number"   => apply_filters(
+                                    'logistra_robots_parts_cosignee_number',
+                                    esc_html((string) $this->order->get_customer_id()),
+                                    $this->order
+                                ),
                                 "name"     => apply_filters('logistra_robots_parts_cosignee_name', esc_html($this->get_name_of_order($this->order->get_formatted_shipping_full_name())), $this->order),
-                                "address1" => esc_html($this->order->shipping_address_1),
-                                "country"  => esc_html($this->order->shipping_country),
-                                "postcode" => esc_html($this->order->shipping_postcode),
-                                "city"     => esc_html($this->order->shipping_city),
-                                "phone"    => esc_html($this->order->billing_phone),
-                                "mobile"   => esc_html($this->order->billing_phone),
-                                "email"    => esc_html($this->order->billing_email),
+                                "address1" => esc_html($this->order->get_shipping_address_1()),
+                                "country"  => apply_filters('logistra_robots_parts_cosignee_country', esc_html(strlen($this->order->get_shipping_country()) == 0 ? "NO" : $this->order->get_shipping_country()),  $this->order),
+                                "postcode" => esc_html($this->order->get_shipping_postcode()),
+                                "city"     => esc_html($this->order->get_shipping_city()),
+                                "phone"    => esc_html($this->order->get_billing_phone()),
+                                "mobile"   => esc_html($this->order->get_billing_phone()),
+                                "email"    => esc_html($this->order->get_billing_email()),
                                 "contact-person"    => esc_html($this->order->get_formatted_shipping_full_name()),
-                                "address2"    => esc_html($this->order->shipping_address_2),
+                                "address2"    => esc_html($this->order->get_shipping_address_2()),
                             ),
 
                         ),
@@ -203,10 +212,10 @@ class Logistra_Robots_Order
                         ),
                         "references" => array(
                             "consignor" => $this->order->id,
-                            "consignee" => "Ordre nr: " . $this->order->id,
+                            "consignee" => "Ordre nr: " . $this->order->id, // Todo .Dersom DHL skal denne ikk fylles ut
                         ),
                         "messages"   => array(
-                            "carrier"   => esc_html($this->order->customer_note),
+                            "carrier"   => esc_html($this->order->get_customer_note()),
                             "consignee" => 'Avsender: ' . esc_html(get_bloginfo("name")) . ', Mottaker: ' . esc_html($this->order->get_formatted_shipping_full_name()),
                         ),
                     ),
@@ -319,7 +328,6 @@ class Logistra_Robots_Order
                 $consignments["consignment"][0]->services["service"] = array();
                 foreach ($shippingMethodValues["services"] as $key => $serviceName) {
                     if ($serviceName != "") {
-                        $test = array_key_exists('services', $shippingMethodValues["transportAgreement"]);
                         // Skip our own added services by checking the the transport agreeement has this service
                         if (array_key_exists('services', $shippingMethodValues["transportAgreement"]) && array_key_exists('service', $shippingMethodValues["transportAgreement"]['services'])) {
                             foreach ($shippingMethodValues["transportAgreement"]['services']['service'] as $taService) {
@@ -339,7 +347,7 @@ class Logistra_Robots_Order
 
             // service partners
             $selected_pickUpPoint = get_post_meta($this->order->id, '_shipping_service_partner', true);
-            $servicePartner = Logistra_Robots_Helpers::get_spesific_or_closest_pickuppoint($shp, $this->order->shipping_country, $this->order->shipping_postcode, $selected_pickUpPoint);
+            $servicePartner = Logistra_Robots_Helpers::get_spesific_or_closest_pickuppoint($shp, $this->order->get_shipping_country(), $this->order->get_shipping_postcode(), $selected_pickUpPoint);
             if ($servicePartner) {
                 $consignments["consignment"][0]->parts["service_partner"] = array(
                     "number" => $servicePartner["number"],
@@ -352,7 +360,11 @@ class Logistra_Robots_Order
             }
         }; // END foreach ($this->order->get_shipping_methods() as $shp) {
 
-
+        $logger = new WC_Logger();
+        $logger->info("=====================Order2Consignment start=======================");
+        $logger->info("Loggin order to consignment with id => " . $this->order->id);
+        $logger->info(json_encode($consignments));
+        $logger->info("=====================Order2Consignment stop=======================");
         return $consignments;
     }
 
@@ -360,15 +372,15 @@ class Logistra_Robots_Order
     {
         // Should we add company information
         if (get_option('logistra-robots-add-org-name-to-order') == 'yes') {
-            $org_name_from_order = $this->order->shipping_company ? $this->order->shipping_company : $this->order->billing_company;
+            $org_name_from_order = $this->order->get_shipping_company() ? $this->order->get_shipping_company() : $this->order->get_billing_company();
             if ($org_name_from_order) {
                 // removed Name
                 $name = $org_name_from_order; /* . " v/" . $name; */
             } else {
                 // try to get it from the user
-                $org_name_from_customer = (get_user_meta($this->order->data['customer_id'], 'shipping_company', true))
-                    ? get_user_meta($this->order->data['customer_id'], 'shipping_company', true)
-                    : get_user_meta($this->order->data['customer_id'], 'billing_company', true);
+                $org_name_from_customer = (get_user_meta($this->order->get_customer_id(), 'shipping_company', true))
+                    ? get_user_meta($this->order->get_customer_id(), 'shipping_company', true)
+                    : get_user_meta($this->order->get_customer_id(), 'billing_company', true);
                 if ($org_name_from_customer) {
                     $name = $org_name_from_customer; /*  . " v/" . $name; */
                 }
