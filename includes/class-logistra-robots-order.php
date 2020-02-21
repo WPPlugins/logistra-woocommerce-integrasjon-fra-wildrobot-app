@@ -361,10 +361,11 @@ class Logistra_Robots_Order
         }; // END foreach ($this->order->get_shipping_methods() as $shp) {
 
         $logger = new WC_Logger();
-        $logger->info("=====================Order2Consignment start=======================");
-        $logger->info("Loggin order to consignment with id => " . $this->order->id);
-        $logger->info(json_encode($consignments));
-        $logger->info("=====================Order2Consignment stop=======================");
+        $context = array('source' => 'logistra-robots');
+        $logger->info("=====================Order2Consignment start=======================", $context);
+        $logger->info("Loggin order to consignment with id => " . $this->order->id, $context);
+        $logger->info(json_encode($consignments), $context);
+        $logger->info("=====================Order2Consignment stop=======================", $context);
         return $consignments;
     }
 

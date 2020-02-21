@@ -82,6 +82,89 @@ class Logistra_Robots_Admin
 
         // Send order when proccessed
         add_action('woocommerce_order_status_completed', array($this, 'send_order'), 99);
+
+        // Adding to admin order list bulk dropdown a custom action 'send_order_transport'
+        add_filter('bulk_actions-edit-shop_order', array($this, 'bulk_actions_send_order_transport'), 20, 1);
+        // Action for bulk
+        add_filter('handle_bulk_actions-edit-shop_order', array($this, 'bulk_action_send_order_transport'), 10, 3);
+        // The results notice from bulk action on orders
+        add_action('admin_notices', array($this, 'bulk_action_send_order_transport_admin_notice'));
+    }
+
+    public function bulk_action_send_order_transport_admin_notice()
+    {
+        if (empty($_REQUEST['orders_sent_transport'])) return; // Exit
+
+        $count = intval($_REQUEST['processed_count']);
+        $count_error = intval($_REQUEST['errors_count']);
+
+        printf('<div id="message" class="updated fade"><p>' .
+            _n(
+                'Sendte %s / %s ordre for transport.',
+                'Sendte %s / %s ordre for transport.',
+                $count,
+                'orders_sent_transport'
+            ) . '</p></div>', $count, $count + $count_error);
+    }
+
+    public function bulk_action_send_order_transport($redirect_to, $action, $post_ids)
+    {
+        if ($action !== 'send_order_transport')
+            return $redirect_to; // Exit
+
+        $logger = new WC_Logger();
+        $context = array('source' => 'logistra-robots-bulk');
+        $logger->info("_________Startet bulk send ordre for transport______________", $context);
+        $logger->info(wc_print_r($post_ids, true), $context);
+
+        $processed_ids = array();
+        $error_ids = array();
+
+        foreach ($post_ids as $orderId) {
+
+            require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-helpers.php';
+            $required_options_check = Logistra_Robots_Helpers::check_required_options($orderId, $productId);
+            if ($required_options_check['error']) {
+                $logger->error("check_required_options", $context);
+                $logger->info("orderId =>" . $orderId . " with errror" . $required_options_check['message'], $context);
+                $error_ids[] = $orderId;
+                continue;
+            }
+
+            require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-order.php';
+
+            $logistra_order = new Logistra_Robots_Order($orderId);
+            $consignments = $logistra_order->order_to_consignments($productId, $transportAgreementId);
+            if (empty($consignments)) {
+                $logger->error("Send order to transport error when creating consignments.", $context);
+                $logger->info("orderId =>" . $orderId . " with errror" . "There was no shipping methods on the order.", $context);
+                $error_ids[] = $orderId;
+                continue;
+            }
+            $createConsignmentResponse = Logistra_Robots_Backend::create_consignments($consignments);
+
+            $logistra_order->handle_created_consignments($createConsignmentResponse);
+
+
+            $logger->info("send order error " . wc_print_r($logistra_order->error, true), $context);
+            $logger->info("send order message : " . wc_print_r($logistra_order->messages, true), $context);
+
+            if ($logistra_order->error == false) {
+                $processed_ids[] = $orderId;
+            }
+        }
+        return $redirect_to = add_query_arg(array(
+            'orders_sent_transport' => 1,
+            'processed_count' => count($processed_ids),
+            'errors_count' => count($error_ids),
+            'processed_ids' => implode(',', $processed_ids),
+        ), $redirect_to);
+    }
+
+    public function bulk_actions_send_order_transport($actions)
+    {
+        $actions['send_order_transport'] = __('Send ordre med transport', 'logistra-robots');
+        return $actions;
     }
 
     public function send_order($order_id)

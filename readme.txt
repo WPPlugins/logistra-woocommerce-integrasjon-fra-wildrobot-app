@@ -40,6 +40,16 @@ Features
 
 == Changelog ==
 
+= 2.1.0 =
+* Removed not used services and added bring2_parcel_pickup_point and pose_pa_doren.
+* Comptability with new Bring changes
+* Better loggging
+* Changed some labels
+* Render bug when relating shipping methods with transport products
+* Now shows more info on which transport product that has been used for shipping method.
+* Added possibility to zero out freight relations
+* Added bulk send order functionality
+
 = 2.0.8 =
 * Fix logs display
 

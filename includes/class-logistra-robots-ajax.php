@@ -346,6 +346,10 @@ class Ajax
             $transportAgreementId = null;
         };
 
+        $logger = new WC_Logger();
+        $context = array('source' => 'logistra-robots');
+        $logger->info("Try sending order: " . $orderId . " productId: " . $productId . " transportAgreementId " . $transportAgreementId, $context);
+
         require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-helpers.php';
         $required_options_check = Logistra_Robots_Helpers::check_required_options($orderId, $productId);
         if ($required_options_check['error']) {
@@ -370,6 +374,10 @@ class Ajax
         $createConsignmentResponse = Logistra_Robots_Backend::create_consignments($consignments);
 
         $logistra_order->handle_created_consignments($createConsignmentResponse);
+
+
+        $logger->info("send order error " . wc_print_r($logistra_order->error, true), $context);
+        $logger->info("send order message : " . wc_print_r($logistra_order->messages, true), $context);
 
         wp_send_json_success(array(
             'error' => $logistra_order->error,
