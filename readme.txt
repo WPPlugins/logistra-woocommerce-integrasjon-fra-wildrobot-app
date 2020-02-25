@@ -40,6 +40,10 @@ Features
 
 == Changelog ==
 
+= 2.1.1 =
+* Fixed bug where services would not display in relation when only one.
+
+
 = 2.1.0 =
 * Removed not used services and added bring2_parcel_pickup_point and pose_pa_doren.
 * Comptability with new Bring changes
