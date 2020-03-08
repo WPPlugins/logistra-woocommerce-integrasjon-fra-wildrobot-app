@@ -115,8 +115,18 @@ class Logistra_Robots_Order
         $this->order->add_order_note($orderNoteText);
     }
 
-    public function order_to_consignments($productId = null, $transportAgreementId = null, $disregardServices = false)
+    public function order_to_consignments($args)
     {
+        $args = wp_parse_args($args, array(
+            "productId" => null,
+            "transportAgreementId" => null,
+            "packages" => null,
+            "skipServices" => null,
+            "weight" => null,
+            "length" => null,
+            "width" => null,
+            "height" => null,
+        ));
         $consignments = array();
 
         if (get_option('logistra-robots-consignment-description-product-names', null) === "yes") {
@@ -125,22 +135,20 @@ class Logistra_Robots_Order
             foreach ($all_products as $key => $product) {
                 array_push($name_array, $product->get_quantity() . "x" . $product->get_name() . ",");
             }
-            array_push($name_array, sprintf(__('. Fra %s', 'logistra-robots'), get_bloginfo("name")));
+            // removed in 2.1.2
+            // array_push($name_array, sprintf(__('. Fra %s', 'logistra-robots'), get_bloginfo("name")));
             $transport_description = join(" ", $name_array);
         } else {
-            $transport_description = sprintf(__('%s products fra %s', 'logistra-robots'), count($this->order->get_items()), get_bloginfo("name"));
+            $transport_description = sprintf(__('%s produkter', 'logistra-robots'), count($this->order->get_items()));
         }
-
-
-
 
         // Start determining what Transport agreement to use
         foreach ($this->order->get_shipping_methods() as $shp) {
             $shippingMethodValues = Logistra_Robots_Helpers::get_shipping_method_values($shp);
             $autoTransfer = ($shippingMethodValues['selectedTransferTime'] === null) && (get_option('logistra-robots-selected-transfer-method', null) === "now") ? true : false;
 
-            $transport_agreement = $transportAgreementId != null ? $transportAgreementId : $shippingMethodValues["transportAgreementId"];
-            $product_id = $productId != null ? $productId : $shippingMethodValues["productIdentifier"];
+            $transport_agreement = $args['transportAgreementId'] != null ? $args['transportAgreementId'] : $shippingMethodValues["transportAgreementId"];
+            $product_id = $args['productId'] != null ? $args['productId'] : $shippingMethodValues["productIdentifier"];
 
             // build consigment array https://logistra.no/api-documentation/12-developers/16-api-consignments.html
             $consignments = array(
@@ -202,10 +210,10 @@ class Logistra_Robots_Order
                             array(
                                 "item" => array(
                                     "_attributes" => array(
-                                        "amount"      => "1", // todo: possiblity to create more labels https://logistra.no/api-documentation/12-developers/16-api-consignments.html
+                                        "amount"      => $args['packages'] != null ? $args['packages'] : 1,
                                         "description" => isset($transport_description) ? esc_html(substr($transport_description, 0, 200)) : '',
                                         "type"        => "PK",
-                                        "weight"      => $this->calculate_shipping_weight(), // todo: implement static volume
+                                        "weight"      => $args['weight'] != null ? $args['weight'] : $this->calculate_shipping_weight(), // todo: implement static volume
                                     ),
                                 )
                             ),
@@ -221,6 +229,13 @@ class Logistra_Robots_Order
                     ),
                 ),
             ); // END consignments array
+
+            // Add dimensions if set
+            if ($args['length'] && $args['height'] && $args['width']) {
+                $consignments["consignment"][0]->items[0]["item"]["_attributes"]["length"] = $args['length'];
+                $consignments["consignment"][0]->items[0]["item"]["_attributes"]["height"] = $args['height'];
+                $consignments["consignment"][0]->items[0]["item"]["_attributes"]["width"] = $args['width'];
+            }
 
             // Add return address
             $returnAddress1 = get_option('logistra-robots-return-address-address1', false);
@@ -324,8 +339,8 @@ class Logistra_Robots_Order
 
 
             // Go through every added services and add them to the consignment.
-            if ($disregardServices) {
-                $consignments["consignment"][0]->services["service"] = array();
+            $consignments["consignment"][0]->services["service"] = array();
+            if (!$args['skipServices']) {
                 foreach ($shippingMethodValues["services"] as $key => $serviceName) {
                     if ($serviceName != "") {
                         // Skip our own added services by checking the the transport agreeement has this service
@@ -343,7 +358,6 @@ class Logistra_Robots_Order
                     }
                 }
             }
-
 
             // service partners
             $selected_pickUpPoint = get_post_meta($this->order->id, '_shipping_service_partner', true);

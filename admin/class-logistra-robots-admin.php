@@ -81,7 +81,7 @@ class Logistra_Robots_Admin
         add_action('admin_menu', array($this, 'robots_logistra_submenu_page'), 99);
 
         // Send order when proccessed
-        add_action('woocommerce_order_status_completed', array($this, 'send_order'), 99);
+        add_action('woocommerce_order_status_completed', array($this, 'send_order'), 10);
 
         // Adding to admin order list bulk dropdown a custom action 'send_order_transport'
         add_filter('bulk_actions-edit-shop_order', array($this, 'bulk_actions_send_order_transport'), 20, 1);
@@ -101,8 +101,8 @@ class Logistra_Robots_Admin
         printf('<div id="message" class="updated fade"><p>' .
             _n(
                 'Sendte %s / %s ordre for transport.',
-                'Sendte %s / %s ordre for transport.',
-                $count,
+                'Sendte %s / %s ordre for transport. Sjekk Woocommerce -> Status -> Logs -> logistra-robots-bulk-*.log for å se årsak.',
+                $count_error + 1,
                 'orders_sent_transport'
             ) . '</p></div>', $count, $count + $count_error);
     }
@@ -123,7 +123,7 @@ class Logistra_Robots_Admin
         foreach ($post_ids as $orderId) {
 
             require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-helpers.php';
-            $required_options_check = Logistra_Robots_Helpers::check_required_options($orderId, $productId);
+            $required_options_check = Logistra_Robots_Helpers::check_required_options($orderId);
             if ($required_options_check['error']) {
                 $logger->error("check_required_options", $context);
                 $logger->info("orderId =>" . $orderId . " with errror" . $required_options_check['message'], $context);
@@ -134,7 +134,7 @@ class Logistra_Robots_Admin
             require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-order.php';
 
             $logistra_order = new Logistra_Robots_Order($orderId);
-            $consignments = $logistra_order->order_to_consignments($productId, $transportAgreementId);
+            $consignments = $logistra_order->order_to_consignments(array());
             if (empty($consignments)) {
                 $logger->error("Send order to transport error when creating consignments.", $context);
                 $logger->info("orderId =>" . $orderId . " with errror" . "There was no shipping methods on the order.", $context);
@@ -151,6 +151,11 @@ class Logistra_Robots_Admin
 
             if ($logistra_order->error == false) {
                 $processed_ids[] = $orderId;
+            } else {
+                $logger->error("Send order to transport error in response from Logistra.", $context);
+                $logger->info("orderId =>" . $orderId . " with errror" . $logistra_order->messages[0], $context);
+                $error_ids[] = $orderId;
+                continue;
             }
         }
         return $redirect_to = add_query_arg(array(
@@ -175,7 +180,7 @@ class Logistra_Robots_Admin
                 require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-order.php';
 
                 $logistra_order = new Logistra_Robots_Order($order_id);
-                $consignments = $logistra_order->order_to_consignments(null, null);
+                $consignments = $logistra_order->order_to_consignments(array());
 
                 $createConsignmentResponse = Logistra_Robots_Backend::create_consignments($consignments);
 
@@ -237,9 +242,12 @@ class Logistra_Robots_Admin
 
     public function display_tracking_in_email($fields, $sent_to_admin, $order)
     {
+
+        $tracking_url = get_post_meta($order->get_id(), 'logistra-robots-tracking-url', true);
+
         array_push($fields, array(
             'label' => __('Sporing', 'logistra-robots'),
-            'value' => get_post_meta($order->get_id(), 'logistra-robots-tracking-url', true),
+            'value' => __(wp_sprintf('<a href="%s">Klikk her</a>', $tracking_url)),
         ));
 
         return $fields;

@@ -40,9 +40,35 @@ Features
 
 == Changelog ==
 
+= 2.1.6 =
+* Support flatsome checkout and cart for delivery point picker.
+* Delivery point picker will now not show when no delivery point is needed or required.
+* Optimizations to querys done from cart and checkout for delivery point picker.
+* Styled tracking url in emails.
+* Added more functionality to override freight. Now you can set number of packages, a spesific weight and dimensions.
+* Refactor for consignment generation
+* Better error handling bulk.
+
+= 2.1.5 =
+* Fixed typings
+* Fixed bug with one service on a transport agreement
+* Changed hook order processing orders so tracking url is added.
+
+= 2.1.4 =
+* Fix for message when adding free freight.
+
+= 2.1.3 =
+* Dont show cancle when sub is cancled.
+* Fix where services was not added
+* Added shipping method for handling based on weight and order value.
+* Notifications in cart and checkout for this shipping methods
+
+= 2.1.2 =
+* Removed transport description from
+* Added more services
+
 = 2.1.1 =
 * Fixed bug where services would not display in relation when only one.
-
 
 = 2.1.0 =
 * Removed not used services and added bring2_parcel_pickup_point and pose_pa_doren.

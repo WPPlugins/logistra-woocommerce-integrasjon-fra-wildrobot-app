@@ -338,13 +338,21 @@ class Ajax
         $orderId = sanitize_text_field($_REQUEST['orderId']);
         $productId = sanitize_text_field($_REQUEST['productId']);
         $transportAgreementId = sanitize_text_field($_REQUEST['transportAgreementId']);
+        $packages = sanitize_text_field($_REQUEST['packages']);
+        $overrideWeight = sanitize_text_field($_REQUEST['overrideWeight']);
+        $weight = sanitize_text_field($_REQUEST['weight']);
+        $length = sanitize_text_field($_REQUEST['length']);
+        $width = sanitize_text_field($_REQUEST['width']);
+        $height = sanitize_text_field($_REQUEST['height']);
 
-        if ($productId === "null") {
-            $productId = null;
-        };
-        if ($transportAgreementId === "null") {
-            $transportAgreementId = null;
-        };
+        $productId = $productId === "null" ? null : $productId;
+        $transportAgreementId = $transportAgreementId === "null" ? null : $transportAgreementId;
+        $packages = $packages === "null" ? null : intval($packages);
+        $overrideWeight = $overrideWeight === "null" ? null : $overrideWeight;
+        $weight = $weight === "null" ? null : intval($weight);
+        $length = $length === "null" ? null : intval($length);
+        $width = $width === "null" ? null : intval($width);
+        $height = $height === "null" ? null : intval($height);
 
         $logger = new WC_Logger();
         $context = array('source' => 'logistra-robots');
@@ -363,7 +371,16 @@ class Ajax
         require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-order.php';
 
         $logistra_order = new Logistra_Robots_Order($orderId);
-        $consignments = $logistra_order->order_to_consignments($productId, $transportAgreementId);
+        $consignments = $logistra_order->order_to_consignments(array(
+            "productId" => $productId,
+            "transportAgreementId" => $transportAgreementId,
+            "packages" => $packages,
+            "skipServices" => null,
+            "weight" => $weight,
+            "length" => $length,
+            "width" => $width,
+            "height" => $height,
+        ));
         if (empty($consignments)) {
             wp_send_json_success(array(
                 'orderId' => $orderId,
@@ -371,8 +388,21 @@ class Ajax
                 'messages' => array("There was no shipping methods on the order.")
             ));
         }
-        $createConsignmentResponse = Logistra_Robots_Backend::create_consignments($consignments);
 
+
+        // 080320 rpe - Not needed but keeping if i need it for something later.
+        // // Send multiple packages
+        // if ($packages !== null && $packages > 1) {
+        //     $old_item_text = $consignments["consignment"][0]->items[0]["item"]["_attributes"]["description"];
+        //     for ($x = 1; $x <= $packages && $x < 19; $x++) {
+        //         $package_text = "Pakke " . $x . " av " . $packages . ". ";
+        //         $consignments["consignment"][0]->items[0]["item"]["_attributes"]["description"] = $package_text . $old_item_text;
+        //         $createConsignmentResponse = Logistra_Robots_Backend::create_consignments($consignments);
+        //         $logistra_order->handle_created_consignments($createConsignmentResponse);
+        //     }
+        // }
+
+        $createConsignmentResponse = Logistra_Robots_Backend::create_consignments($consignments);
         $logistra_order->handle_created_consignments($createConsignmentResponse);
 
 
@@ -395,7 +425,11 @@ class Ajax
         require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-order.php';
 
         $logistra_order = new Logistra_Robots_Order($orderId);
-        $consignments = $logistra_order->order_to_consignments($productId, $transportAgreementId, true);
+        $consignments = $logistra_order->order_to_consignments(array(
+            "productId" => $productId,
+            "transportAgreementId" => $transportAgreementId,
+            "skipServices" => true,
+        ));
 
         $createConsignmentResponse = Logistra_Robots_Backend::create_consignments($consignments);
 
@@ -564,21 +598,40 @@ class Ajax
             ));
         }
 
+        $transient_name = 'logistra-robots-service-partner-response-' . $country . '-' . $postcode . '-' . $shipping_method;
+        $transient = get_transient($transient_name);
+        if (false === $transient || "" === $transient) {
+            require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-helpers.php';
+            $shipping = Logistra_Robots_Helpers::get_method_and_instance_from_shipping_method($shipping_method);
+            $carrier = Logistra_Robots_Helpers::get_carrier_for_shipment_method($shipping['method_id'], $shipping['instance_id']);
+            $transport_product_indetifier = Logistra_Robots_Helpers::get_transport_product_indetifier_for_shipping_method($shipping['method_id'], $shipping['instance_id']);
+            $transport_product_agreement = Logistra_Robots_Helpers::get_transport_agreement_for_shipping_method($transport_product_indetifier);
+            if ($transport_product_agreement["requires_service_partner"]) {
+                require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-cargonizer.php';
 
-        require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-helpers.php';
-        $shipping = Logistra_Robots_Helpers::get_method_and_instance_from_shipping_method($shipping_method);
-        $carrier = Logistra_Robots_Helpers::get_carrier_for_shipment_method($shipping['method_id'], $shipping['instance_id']);
+                $logistra_cargonizer = new Logistra_Robots_Cargonizer();
 
-        require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-cargonizer.php';
+                $service_partners = $logistra_cargonizer->get_service_partners($country, $postcode, $carrier);
+                $service_partners['carrier'] = $carrier;
 
-        $logistra_cargonizer = new Logistra_Robots_Cargonizer();
-
-        $service_partners = $logistra_cargonizer->get_service_partners($country, $postcode, $carrier);
-        $service_partners['carrier'] = $carrier;
-
-        wp_send_json_success($service_partners);
+                $response = array_merge($service_partners, array(
+                    "status" => 1,
+                    "message" => "Hentet utleveringsteder."
+                ));
+            } else {
+                $response = array(
+                    "status" => 2,
+                    "message" => "Fraktmetode og transport trenger ikke utleveringsted."
+                );
+            }
+            set_transient($transient_name, $response, 7 * DAY_IN_SECONDS);
+        } else {
+            $response = $transient;
+        }
+        wp_send_json_success($response);
     }
 
+    // I dont think this is used
     public static function logistra_get_shipping_method()
     {
         self::check_security();
@@ -587,7 +640,7 @@ class Ajax
         require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-order.php';
 
         $logistra_order = new Logistra_Robots_Order($orderId);
-        $consignments = $logistra_order->order_to_consignments();
+        $consignments = $logistra_order->order_to_consignments(array());
 
         $readyConsigments = Logistra_Robots_Backend::create_consignments($consignments);
 
