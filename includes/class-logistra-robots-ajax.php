@@ -371,7 +371,7 @@ class Ajax
         require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-order.php';
 
         $logistra_order = new Logistra_Robots_Order($orderId);
-        $consignments = $logistra_order->order_to_consignments(array(
+        $consignmentsArray = $logistra_order->order_to_consignments(array(
             "productId" => $productId,
             "transportAgreementId" => $transportAgreementId,
             "packages" => $packages,
@@ -381,29 +381,18 @@ class Ajax
             "width" => $width,
             "height" => $height,
         ));
-        if (empty($consignments)) {
+        if (empty($consignmentsArray)) {
             wp_send_json_success(array(
                 'orderId' => $orderId,
                 'error' => true,
-                'messages' => array("There was no shipping methods on the order.")
+                'messages' => array_merge(array("Ingen fraktmetode på ordre eller feil ved forsendelse overstyring."), $logistra_order->messages)
             ));
         }
 
-
-        // 080320 rpe - Not needed but keeping if i need it for something later.
-        // // Send multiple packages
-        // if ($packages !== null && $packages > 1) {
-        //     $old_item_text = $consignments["consignment"][0]->items[0]["item"]["_attributes"]["description"];
-        //     for ($x = 1; $x <= $packages && $x < 19; $x++) {
-        //         $package_text = "Pakke " . $x . " av " . $packages . ". ";
-        //         $consignments["consignment"][0]->items[0]["item"]["_attributes"]["description"] = $package_text . $old_item_text;
-        //         $createConsignmentResponse = Logistra_Robots_Backend::create_consignments($consignments);
-        //         $logistra_order->handle_created_consignments($createConsignmentResponse);
-        //     }
-        // }
-
-        $createConsignmentResponse = Logistra_Robots_Backend::create_consignments($consignments);
-        $logistra_order->handle_created_consignments($createConsignmentResponse);
+        foreach ($consignmentsArray as $consignments) {
+            $createConsignmentResponse = Logistra_Robots_Backend::create_consignments($consignments);
+            $logistra_order->handle_created_consignments($createConsignmentResponse);
+        }
 
 
         $logger->info("send order error " . wc_print_r($logistra_order->error, true), $context);
@@ -425,15 +414,25 @@ class Ajax
         require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-order.php';
 
         $logistra_order = new Logistra_Robots_Order($orderId);
-        $consignments = $logistra_order->order_to_consignments(array(
+        $consignmentsArray = $logistra_order->order_to_consignments(array(
             "productId" => $productId,
             "transportAgreementId" => $transportAgreementId,
             "skipServices" => true,
         ));
 
-        $createConsignmentResponse = Logistra_Robots_Backend::create_consignments($consignments);
+        if (empty($consignmentsArray)) {
+            wp_send_json_success(array(
+                'orderId' => $orderId,
+                'error' => true,
+                'messages' => array_merge(array("Noe feil med parametre for opprettelse av retur forsendelse."), $logistra_order->messages)
+            ));
+        }
 
-        $logistra_order->handle_created_consignments($createConsignmentResponse);
+        foreach ($consignmentsArray as $consignments) {
+            $createConsignmentResponse = Logistra_Robots_Backend::create_consignments($consignments);
+            $logistra_order->handle_created_consignments($createConsignmentResponse);
+        }
+
 
         wp_send_json_success(array(
             'orderId' => $orderId,
@@ -606,7 +605,7 @@ class Ajax
             $carrier = Logistra_Robots_Helpers::get_carrier_for_shipment_method($shipping['method_id'], $shipping['instance_id']);
             $transport_product_indetifier = Logistra_Robots_Helpers::get_transport_product_indetifier_for_shipping_method($shipping['method_id'], $shipping['instance_id']);
             $transport_product_agreement = Logistra_Robots_Helpers::get_transport_agreement_for_shipping_method($transport_product_indetifier);
-            if ($transport_product_agreement["requires_service_partner"]) {
+            if ($transport_product_agreement["service_partner_possible"]) {
                 require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-cargonizer.php';
 
                 $logistra_cargonizer = new Logistra_Robots_Cargonizer();
@@ -640,11 +639,21 @@ class Ajax
         require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-order.php';
 
         $logistra_order = new Logistra_Robots_Order($orderId);
-        $consignments = $logistra_order->order_to_consignments(array());
+        $consignmentsArray = $logistra_order->order_to_consignments(array());
 
-        $readyConsigments = Logistra_Robots_Backend::create_consignments($consignments);
+        if (empty($consignmentsArray)) {
+            wp_send_json_success(array(
+                'orderId' => $orderId,
+                'error' => true,
+                'messages' => array_merge(array("Noe feil med parametre for opprettelse av forsendelse."), $logistra_order->messages)
+            ));
+        }
 
-        $logistra_order->handle_created_consignments($readyConsigments);
+        foreach ($consignmentsArray as $consignments) {
+            $createConsignmentResponse = Logistra_Robots_Backend::create_consignments($consignments);
+            $logistra_order->handle_created_consignments($createConsignmentResponse);
+        }
+
 
         wp_send_json_success(array(
             'orderId' => $orderId,

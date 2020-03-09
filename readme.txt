@@ -40,6 +40,11 @@ Features
 
 == Changelog ==
 
+= 2.2.0 =
+* Fixed log messages
+* Refacotred consignment generation
+* Fixed bug where transfers setting would not be respected
+
 = 2.1.6 =
 * Support flatsome checkout and cart for delivery point picker.
 * Delivery point picker will now not show when no delivery point is needed or required.

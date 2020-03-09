@@ -76,7 +76,6 @@ class Logistra_Robots_Admin
         add_action('add_meta_boxes_shop_order', array($this, 'robots_logistra_box_send'));
         add_action('add_meta_boxes_shop_order', array($this, 'robots_logistra_box_return'));
 
-
         // Add SubMenu 
         add_action('admin_menu', array($this, 'robots_logistra_submenu_page'), 99);
 
@@ -126,7 +125,7 @@ class Logistra_Robots_Admin
             $required_options_check = Logistra_Robots_Helpers::check_required_options($orderId);
             if ($required_options_check['error']) {
                 $logger->error("check_required_options", $context);
-                $logger->info("orderId =>" . $orderId . " with errror" . $required_options_check['message'], $context);
+                $logger->info("orderId =>" . $orderId . " with errror " . $required_options_check['message'], $context);
                 $error_ids[] = $orderId;
                 continue;
             }
@@ -134,16 +133,18 @@ class Logistra_Robots_Admin
             require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-order.php';
 
             $logistra_order = new Logistra_Robots_Order($orderId);
-            $consignments = $logistra_order->order_to_consignments(array());
-            if (empty($consignments)) {
+            $consignmentsArray = $logistra_order->order_to_consignments(array());
+            if (empty($consignmentsArray)) {
                 $logger->error("Send order to transport error when creating consignments.", $context);
-                $logger->info("orderId =>" . $orderId . " with errror" . "There was no shipping methods on the order.", $context);
+                $logger->info("orderId =>" . $orderId . " with errror " . "There was no shipping methods on the order.", $context);
                 $error_ids[] = $orderId;
                 continue;
             }
-            $createConsignmentResponse = Logistra_Robots_Backend::create_consignments($consignments);
 
-            $logistra_order->handle_created_consignments($createConsignmentResponse);
+            foreach ($consignmentsArray as $consignments) {
+                $createConsignmentResponse = Logistra_Robots_Backend::create_consignments($consignments);
+                $logistra_order->handle_created_consignments($createConsignmentResponse);
+            }
 
 
             $logger->info("send order error " . wc_print_r($logistra_order->error, true), $context);
@@ -153,7 +154,7 @@ class Logistra_Robots_Admin
                 $processed_ids[] = $orderId;
             } else {
                 $logger->error("Send order to transport error in response from Logistra.", $context);
-                $logger->info("orderId =>" . $orderId . " with errror" . $logistra_order->messages[0], $context);
+                $logger->info("orderId =>" . $orderId . " with errror " . $logistra_order->messages[0], $context);
                 $error_ids[] = $orderId;
                 continue;
             }
@@ -180,11 +181,12 @@ class Logistra_Robots_Admin
                 require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-order.php';
 
                 $logistra_order = new Logistra_Robots_Order($order_id);
-                $consignments = $logistra_order->order_to_consignments(array());
+                $consignmentsArray = $logistra_order->order_to_consignments(array());
 
-                $createConsignmentResponse = Logistra_Robots_Backend::create_consignments($consignments);
-
-                $logistra_order->handle_created_consignments($createConsignmentResponse);
+                foreach ($consignmentsArray as $consignments) {
+                    $createConsignmentResponse = Logistra_Robots_Backend::create_consignments($consignments);
+                    $logistra_order->handle_created_consignments($createConsignmentResponse);
+                }
             } catch (Exception $e) {
                 echo 'Caught exception: ',  $e->getMessage(), "\n";
             }

@@ -103,6 +103,28 @@ class Logistra_Robots_Helpers
         return $bestMatch;
     }
 
+    public static function get_pickuppoints2($carrier, $country, $postcode)
+    {
+        $servicePartnersObject = Logistra_Robots_Cargonizer::get_service_partners(
+            $country,
+            $postcode,
+            $carrier
+        );
+        return $servicePartnersObject["servicePartners"];
+    }
+
+    public static function get_spesific_or_closest_pickuppoint2($carrier, $country, $postcode, $choosenServiceParnterNumber)
+    {
+        $servicePartners = self::get_pickuppoints2($carrier, $country, $postcode);
+        $bestMatch = $servicePartners[0];
+        foreach ($servicePartners as $key => $servicePartner) {
+            if (intval($choosenServiceParnterNumber) == intval($servicePartner['number'])) {
+                $bestMatch = $servicePartner;
+            }
+        }
+        return $bestMatch;
+    }
+
     public static function check_required_options($orderId, $check_transport_product = null)
     {
         $message = "";
