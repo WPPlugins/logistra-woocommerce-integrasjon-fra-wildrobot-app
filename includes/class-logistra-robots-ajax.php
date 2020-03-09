@@ -371,11 +371,12 @@ class Ajax
         require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-order.php';
 
         $logistra_order = new Logistra_Robots_Order($orderId);
+        $skip_services = $productId == null ? null : true;
         $consignmentsArray = $logistra_order->order_to_consignments(array(
             "productId" => $productId,
             "transportAgreementId" => $transportAgreementId,
             "packages" => $packages,
-            "skipServices" => null,
+            "skipServices" => $skip_services,
             "weight" => $weight,
             "length" => $length,
             "width" => $width,

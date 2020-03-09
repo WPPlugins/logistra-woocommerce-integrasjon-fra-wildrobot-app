@@ -40,6 +40,9 @@ Features
 
 == Changelog ==
 
+= 2.2.1 =
+* Fix override service
+
 = 2.2.0 =
 * Fixed log messages
 * Refacotred consignment generation
