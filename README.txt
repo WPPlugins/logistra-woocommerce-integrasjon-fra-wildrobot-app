@@ -1,0 +1,171 @@
+=== Freight Integration for Woocommerce & Logistra Cargonizer by WildRobot  ===
+Contributors: robertosnap
+Donate link: https://wildrobot.app/logistra
+Tags: Cargonizer, Logistra, WildRobot, Frakt, Fraktguide, Bring, Postnord, Posten, helthjem, DHL Express, Schenker, Nor Lines, Ramberg Transport, Toten Transport
+Requires at least: 5.1
+Tested up to: 5.3
+Stable tag: 5.3
+WC requires at least: 3.0.0
+WC tested up to: 3.8.1
+License: GPLv2 or later
+License URI: http://www.gnu.org/licenses/gpl-2.0.html
+
+Logistra Cargonizer integration for Woocommerce. Freigt administration and print shipping labels from Woocommerce. Requires API key from Logistra that you can get here: https://logistra.no/
+
+[DOCUMENTATION](https://www.wildrobot.app/woocommerce-cargonizer-logistra.html)
+
+== Description ==
+
+Complete freight and transport management for the Norwegian e-commerce.
+
+Features
+
+* Tracking URL
+* Pick from 85 transporters, amoing Bring, Postnord, HeltHjem, DHL etc.
+* Direct from Woocommerce to Printer.
+* Process orders with printing.
+* Delivery point picker for customers.
+* Support delivery against Companies.
+* Batch transport and prints.
+* Return order management
+* Set weight on orders.
+
+== Installation ==
+
+1. Upload plugin zip file thorugh the Wordpress admin interface.
+1. Activate the plugin through the 'Plugins' menu in WordPress
+1. Go into Woocommerce -> Settings -> Logistra and input you Logistra API key.
+1. Register billing information to receive a 14 day trail.
+1. Start sending orders from Woocommerce to Logistra either from Orders list (rememver to show actions) or from within the edit-order screen.
+
+== Changelog ==
+
+= 2.2.2 =
+* ADD Volume calculation
+* ADJUST title and helt text shipping method.
+* ADD possibility to manual printing (without direct print)
+* ADJUST only show 5 latest deliveryPoints.
+
+= 2.2.1 =
+* Fix override service
+
+= 2.2.0 =
+* Fixed log messages
+* Refacotred consignment generation
+* Fixed bug where transfers setting would not be respected
+
+= 2.1.6 =
+* Support flatsome checkout and cart for delivery point picker.
+* Delivery point picker will now not show when no delivery point is needed or required.
+* Optimizations to querys done from cart and checkout for delivery point picker.
+* Styled tracking url in emails.
+* Added more functionality to override freight. Now you can set number of packages, a spesific weight and dimensions.
+* Refactor for consignment generation
+* Better error handling bulk.
+
+= 2.1.5 =
+* Fixed typings
+* Fixed bug with one service on a transport agreement
+* Changed hook order processing orders so tracking url is added.
+
+= 2.1.4 =
+* Fix for message when adding free freight.
+
+= 2.1.3 =
+* Dont show cancle when sub is cancled.
+* Fix where services was not added
+* Added shipping method for handling based on weight and order value.
+* Notifications in cart and checkout for this shipping methods
+
+= 2.1.2 =
+* Removed transport description from
+* Added more services
+
+= 2.1.1 =
+* Fixed bug where services would not display in relation when only one.
+
+= 2.1.0 =
+* Removed not used services and added bring2_parcel_pickup_point and pose_pa_doren.
+* Comptability with new Bring changes
+* Better loggging
+* Changed some labels
+* Render bug when relating shipping methods with transport products
+* Now shows more info on which transport product that has been used for shipping method.
+* Added possibility to zero out freight relations
+* Added bulk send order functionality
+
+= 2.0.8 =
+* Fix logs display
+
+= 2.0.7 =
+* Added logging
+* Added plausible fix to not require transport agreement for overriden orders.
+
+= 2.0.6 =
+* Added default country code to "NO" (NORWAY) when sending orders and nothign specsified.
+* Added logging
+
+= 2.0.5 =
+* Added freight booking manual activation
+
+= 2.0.4 =
+* Fixed better handlign of tabel rate if useing if but not integrating it.
+* Fixed order meta getters.
+
+= 2.0.3 =
+* Fix for table rates with empty label. Should not show up.
+* Added setting to control table rates on each line or as a sum.
+
+= 2.0.2 =
+* Fixed smaller order list buttons
+
+= 2.0.1 =
+* Fix where UI bugs when no transport agreements.
+
+= 2.0.0 =
+* Backend rewritten
+* Frontend rewritten with React hooks.
+* Restarted changelog, many new features.
+* Added general option to send freight on complete.
+* Added return address
+* Simple Shipping rate plugin from Woocommerce support
+* Added advanced setting
+
+= 1.1.8 =
+* Fixed properly scoping css admin.
+
+= 1.1.7 =
+* Adjusted order action buttons.
+* Scoped css
+
+= 1.1.6 =
+* Fix bug with printing.
+
+
+= 1.1.5 =
+* New service point picker frontend
+* Changed labels for settings
+* Added a recovery method for auth
+* Change order buttons design
+* Added cache for service partners.
+* Encodeing
+
+= 1.1.4 =
+* Fix for printers, get all by multiple senders.
+
+= 1.1.3 =
+* Optimizations
+
+= 1.1.2 =
+* Optimizations
+
+= 1.1.1 =
+* Added log.
+* Changed servicepicker to a popup.
+* Many UX optmizations.
+
+= 1.1.1 =
+* Fixed some translations.
+
+= 1.1.0 =
+* Release - started changelog

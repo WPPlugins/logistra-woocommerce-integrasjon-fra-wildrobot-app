@@ -166,7 +166,7 @@ function logistra_robots_shipping_method_init()
                     //     'default' => __("...", 'logistra-robots')
                     // ),
                     'tax_status' => array(
-                        'title'                 => __('Avgift', 'logistra-robots'),
+                        'title'                 => __('MVA', 'logistra-robots'),
                         'type'                  => 'select',
                         'class'                 => 'wc-enhanced-select',
                         'default'               => 'taxable',
@@ -219,9 +219,9 @@ function logistra_robots_shipping_method_init()
                         'css'                   => 'width: 16px; paddding-top: 10px;',
                         'placeholder'           => '',
                         'label'                 => __('Skal kosten på frakten gå til 0 ved gitt ordre verdi?', 'logistra-robots'),
-                        // 'description'           => __('Skal frakmetoden styres av vekt på ordren?', 'logistra-robots'),
+                        'description'           => __('Inkludert MVA dersom du har valgt avgift på frakt. Eksludert MVA dersom du har ikke-avgift.', 'logistra-robots'),
                         'default'               => 'no',
-                        'desc_tip'              => false,
+                        'desc_tip'              => true,
                         'custom_attributes'     => array(),
                         'disabled'              => false,
                     ),

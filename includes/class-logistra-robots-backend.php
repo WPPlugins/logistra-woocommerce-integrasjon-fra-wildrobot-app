@@ -24,8 +24,8 @@ class Logistra_Robots_Backend
 {
     private static $logistra_backend_url_prod = "https://logistra-robots-backend.herokuapp.com";
     // private static $logistra_backend_url_docker = "https://logistra-robots-backend-test.now.sh"; // Use ngrok if you are running the server on localhost
-    private static $logistra_backend_url_docker = "https://logistra-robots-backend-stage.herokuapp.com"; // Use ngrok if you are running the server on localhost
-    // private static $logistra_backend_url_docker = "http://2a5994e6.ngrok.io"; // Use ngrok if you are running the server on localhost
+    // private static $logistra_backend_url_docker = "https://logistra-robots-backend-stage.herokuapp.com"; // Use ngrok if you are running the server on localhost
+    private static $logistra_backend_url_docker = "http://lrobotsdemo.serverless.social"; // Use ngrok if you are running the server on localhost
     private static $logistra_backend_url_test = "http://localhost:3000"; // practically never used
     private static $endpoint_service_partner = '/cargonizer/service_partners';
     private static $endpoint_consignments = '/cargonizer/consignments';
@@ -88,7 +88,7 @@ class Logistra_Robots_Backend
 
     private static function is_docker()
     {
-        if (strpos(get_permalink(wc_get_page_id('shop')), "192.168.99.100") !== false) {
+        if (strpos(get_permalink(wc_get_page_id('shop')), "192.168.99.100") !== false || strpos(get_permalink(wc_get_page_id('shop')), "172.18.0.3") !== false) {
             return true;
         };
         return false;
