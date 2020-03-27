@@ -209,6 +209,9 @@ class Ajax
         $consignmentDescriptionProductNames = sanitize_text_field($_REQUEST['consignmentDescriptionProductNames']);
         $useTableRateIntegration = sanitize_text_field($_REQUEST['useTableRateIntegration']);
         $activatedManualPickup = sanitize_text_field($_REQUEST['activatedManualPickup']);
+        $freightTrackUrlEmail = sanitize_text_field($_REQUEST['freightTrackUrlEmail']);
+        $freeFreightNotice = sanitize_text_field($_REQUEST['freeFreightNotice']);
+        $freeFreightAlmostValue = sanitize_text_field($_REQUEST['freeFreightAlmostValue']);
 
         if (!update_option('logistra-robots-setting-complete-order', $completeOrder === "true" ? 'yes' : 'no', '', false)) {
         }
@@ -229,6 +232,12 @@ class Ajax
         if (!update_option('logistra-robots-use-table-rate-integration', $useTableRateIntegration === "true" ? 'yes' : 'no', '', false)) {
         }
         if (!update_option('logistra-robots-activated-manual-pickup', $activatedManualPickup === "true" ? 'yes' : 'no', '', false)) {
+        }
+        if (!update_option('logistra-robots-freight-track-url-email', $freightTrackUrlEmail === "true" ? 'yes' : 'no', '', false)) {
+        }
+        if (!update_option('logistra-robots-free-freight-notice', $freeFreightNotice === "true" ? 'yes' : 'no', '', false)) {
+        }
+        if (!update_option('logistra-robots-free-freight-almost-value', $freeFreightAlmostValue, '', false)) {
         }
 
         wp_send_json_success(array(

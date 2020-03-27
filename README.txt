@@ -40,6 +40,14 @@ Features
 
 == Changelog ==
 
+= 2.3.0 =
+* FIX volume calculation
+* ADD option to turn on off email tracking. Default ON
+* ADD Hide freight metode over certain treshhold value.
+* ADD option to turn on free freight notice
+* ADD option to set a almost free freight notice with shop link.
+* FIX CAREFUL! Stores must check their calculation after applying update. Calculation of order value for Logistra Wildrobots free treshhold and max value. Should now be easier to set free treshhold and max value. 
+
 = 2.2.2 =
 * ADD Volume calculation
 * ADJUST title and helt text shipping method.

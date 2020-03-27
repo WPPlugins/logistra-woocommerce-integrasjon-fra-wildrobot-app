@@ -62,6 +62,8 @@ function logistra_robots_shipping_method_init()
                 $this->too_weight        = $this->get_option('too_weight');
                 $this->free_treshhold        = $this->get_option('free_treshhold');
                 $this->free_value        = $this->get_option('free_value');
+                $this->max_value_treshhold        = $this->get_option('max_value_treshhold');
+                $this->max_value        = $this->get_option('max_value');
 
                 // Save settings in admin if you have any defined
                 add_action('woocommerce_update_options_shipping_' . $this->id, array($this, 'process_admin_options'));
@@ -99,23 +101,43 @@ function logistra_robots_shipping_method_init()
                     }
                 }
 
-                if ($this->free_treshhold === "yes" && $valid) {
+                // If shp still valid lets calc value of order
+                if ($valid) {
                     // calculate order total
                     $order_total = 0;
                     foreach ($package['contents'] as $product) {
 
                         $order_total = $order_total + $product['line_subtotal'];
-                        if ($this->tax_status === "taxable") {
-                            $order_total = $order_total + $product['line_subtotal_tax'];
+                        // Changed calculation, this should probably be removed
+                        // if ($this->tax_status === "taxable") {
+                        //     $order_total = $order_total + $product['line_subtotal_tax'];
+                        // }
+                        $order_total = $order_total + $product['line_subtotal_tax'];
+                    }
+                    
+                    
+                    if ($this->free_treshhold === "yes") {
+                        $notice = get_option('logistra-robots-free-freight-notice', null) === "yes";
+                        $almost_value = get_option('logistra-robots-free-freight-almost-value', 0);
+
+                        if($order_total >= floatval($this->free_value)){
+                            if($notice === "yes"){
+                                wc_clear_notices();
+                                $message = apply_filters('logistra_robots_free_freight_message', sprintf(__('Du har nå gratis frakt på %s', 'logistra-robots'), $rate['label']));
+                                wc_add_notice($message, 'success');
+                            }
+                            $rate['cost'] = 0;
+                            $rate['label'] = $rate['label'] . ' ' . apply_filters('logistra_robots_free_label_title_extended', __('(Gratis)', 'logistra-robots'));
+                            $has_cost = true;
+                        } else if( $notice && $almost_value > 0 &&  $order_total >= floatval($this->free_value) - $almost_value ) {
+                            wc_clear_notices();
+                            $message = apply_filters('logistra_robots_free_freight_message', sprintf(__('%s kr fra fraktfri levering. <a href="%s">Fortsett å handle</a>', 'logistra-robots'), floatval($this->free_value) - $order_total, wc_get_page_permalink("shop") ));
+                            wc_add_notice($message, 'notice');
                         }
                     }
 
-                    if ($order_total >= $this->free_value) {
-                        // $message = apply_filters('logistra_robots_free_freight_message', sprintf(__('Du har nå gratis frakt på %s', 'logistra-robots'), $rate['label']));
-                        // wc_add_notice($message, 'success');
-                        $rate['cost'] = 0;
-                        $rate['label'] = $rate['label'] . ' ' . apply_filters('logistra_robots_free_label_title_extended', __('(Gratis)', 'logistra-robots'));
-                        $has_cost = true;
+                    if($this->max_value_treshhold === "yes" && $order_total > floatval($this->max_value)){
+                            $valid = false;    
                     }
                 }
 
@@ -233,7 +255,27 @@ function logistra_robots_shipping_method_init()
                         'default'               => '0',
                         'desc_tip'              => true
                     ),
-
+                    'max_value_treshhold' => array(
+                        'title'                 => __('Skjul for kostbare ordre?', 'logistra-robots'),
+                        'type'                  => 'checkbox',
+                        'class'                 => '',
+                        'css'                   => 'width: 16px; paddding-top: 10px;',
+                        'placeholder'           => '',
+                        'label'                 => __('Skjuler frakmetoden dersom verdien av ordren overstiger. Angi verdi i neste felt.', 'logistra-robots'),
+                        'description'           => __('Noen transportprodukter som f eks "Pakke i postkassen", "Pose på døren",  "Mypack Home Small" eller "helthjem" er ikke beregenet for kostbare forsendelser. Med denne instillingen kan du skjule fraktmetoden for ordre over hvis verdi.', 'logistra-robots'),
+                        'default'               => 'no',
+                        'desc_tip'              => true,
+                        'custom_attributes'     => array(),
+                        'disabled'              => false,
+                    ),
+                    'max_value' => array(
+                        'title'                 => __('Kostbar ordre verdi terksel', 'logistra-robots'),
+                        'type'                  => 'number',
+                        'placeholder'           => '',
+                        'description'           => "Dersom verdien av ordren blir over dette tallet vil ikke fraktmetoden bli tilgjengelig for kunde.",
+                        'default'               => '0',
+                        'desc_tip'              => true
+                    ),
                 );
             } // End init_form_fields()
         }

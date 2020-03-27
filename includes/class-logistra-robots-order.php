@@ -219,7 +219,7 @@ class Logistra_Robots_Order
             $array["length"] = $args['length'];
             $array["height"] = $args['height'];
             $array["width"] = $args['width'];
-            $array["volume"] = $args['length'] * $args['height'] * $args['width'];
+            $array["volume"] = ($args['length'] * $args['height'] * $args['width']) / 1000;
         }
         return $array;
     }

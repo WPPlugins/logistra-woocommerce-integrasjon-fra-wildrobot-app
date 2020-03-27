@@ -247,10 +247,13 @@ class Logistra_Robots_Admin
 
         $tracking_url = get_post_meta($order->get_id(), 'logistra-robots-tracking-url', true);
 
-        array_push($fields, array(
-            'label' => __('Sporing', 'logistra-robots'),
-            'value' => __(wp_sprintf('<a href="%s">Klikk her</a>', $tracking_url)),
-        ));
+        if(get_option("logistra-robots-freight-track-url-email", null) !== 'no' && strlen($tracking_url) > 0){
+            array_push($fields, array(
+                'label' => __('Sporing', 'logistra-robots'),
+                'value' => __(wp_sprintf('<a href="%s">Klikk her</a>', $tracking_url)),
+            ));
+        }
+      
 
         return $fields;
     }
@@ -355,6 +358,9 @@ class Logistra_Robots_Admin
             'returnPostcode' => get_option('logistra-robots-return-address-postcode', ""),
             'useTableRateIntegration' => get_option('logistra-robots-use-table-rate-integration', null),
             'activatedManualPickup' => get_option('logistra-robots-activated-manual-pickup', null),
+            'freightTrackUrlEmail' => get_option('logistra-robots-freight-track-url-email', "yes"),
+            'freeFreightNotice' => get_option('logistra-robots-free-freight-notice', ""),
+            'freeFreightAlmostValue' => get_option('logistra-robots-free-freight-almost-value', 0),
         );
 
 
