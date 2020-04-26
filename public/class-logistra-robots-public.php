@@ -57,7 +57,58 @@ class Logistra_Robots_Public
 		$this->securityNounce = 'randomTextForLogistraIntegration';
 
 		add_filter('woocommerce_checkout_fields', array($this, 'add_service_partner_picker_field'));
+
+		// my-account
+		// TODO : Create a good looking return order page on my account
+		// add_action('init', array($this, 'my_account_new_endpoints'));
+		// add_filter('the_title', array($this, 'my_account_endpoint_title'));
+		// add_action('woocommerce_account_return-order_endpoint', array($this, 'return_order_endpoint_content'));
+		// add_filter('woocommerce_account_menu_items', array($this, 'menu_items_add_return_order'), 19, 2);
+
+		// Return page
+		add_shortcode('wildrobot-return-order', array($this, 'add_return_order_app'));
 	}
+
+	public function add_return_order_app($atts, $content = null)
+	{
+		$modules = json_decode(get_option('logistra-robots-modules', wp_json_encode(array())));
+		$a = shortcode_atts(array(
+			'url'		=> '#',
+		), $atts);
+		if (in_array("customerReturn", $modules)) {
+			$content = '<div id="customer-return-order-wildrobot-logistra-app">Laster retur...</div>';
+		} else {
+			$content = '<div id="">Kunde retur ikke aktivert.</div>';
+		}
+		return $content;
+	}
+
+	public function my_account_new_endpoints()
+	{
+		add_rewrite_endpoint('return-order', EP_ROOT | EP_PAGES);
+	}
+
+	public function return_order_endpoint_content()
+	{
+		wc_get_template('return-order.php', array(), '', plugin_dir_path(dirname(__FILE__)) . 'templates/');
+	}
+
+	public function menu_items_add_return_order($items, $endpoints)
+	{
+		$items['return-order'] = __('Retur', 'logistra-robots');
+		return $items;
+	}
+
+	public function my_account_endpoint_title($title)
+	{
+		global $wp_query;
+		if (isset($wp_query->query_vars["return-order"]) && !is_admin() && is_main_query() && in_the_loop() && is_account_page()) {
+			$title = __('Retur', 'logistra-robots');
+			remove_filter('the_title', 'my_custom_endpoint_title');
+		}
+		return $title;
+	}
+
 
 	public function add_service_partner_picker_field($fields)
 	{
@@ -122,6 +173,8 @@ class Logistra_Robots_Public
 				'pickupPointCheckout' => get_option('logistra-robots-pickuppoint-checkout', 'yes'),
 				'closestServicePartner' => __('Velg nærmeste for meg', 'logistra-robots'),
 				'woocommercePageTitle' => site_url(),
+				'customerReturnMethods' => json_encode(get_option('logistra-robots-customer-return-methods', array())),
+				'modules' => json_encode(get_option('logistra-robots-modules', wp_json_encode(array()))),
 			)
 		);
 	}

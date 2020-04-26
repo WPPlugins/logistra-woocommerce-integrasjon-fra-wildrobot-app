@@ -65,6 +65,9 @@ class Ajax
         // woocommerce_EVENT => nopriv
         $ajax_events = array(
             'logistra_get_service_partners' => true,
+            'logistra_update_modules' => false,
+            'logistra_create_customer_return_order' => true,
+            'logistra_update_customer_return_options' => false,
             'logistra_update_apikey' => false,
             'logistra_update_token' => false,
             'logistra_update_settings_current_tab' => false,
@@ -81,6 +84,7 @@ class Ajax
             'logistra_update_print_settings' => false,
             'logistra_get_transport_products' => false,
             'logistra_update_return_address' => false,
+            'logistra_check_order_for_return' => true,
         );
         foreach ($ajax_events as $ajax_event => $nopriv) {
             add_action('wp_ajax_woocommerce_' . $ajax_event, array(__class__, $ajax_event));
@@ -302,7 +306,6 @@ class Ajax
         ));
     }
 
-
     public static function logistra_get_transport_products()
     {
         self::check_security();
@@ -400,8 +403,8 @@ class Ajax
         }
 
         foreach ($consignmentsArray as $consignments) {
-            $createConsignmentResponse = Logistra_Robots_Backend::create_consignments($consignments);
-            $logistra_order->handle_created_consignments($createConsignmentResponse);
+            $consignment = Logistra_Robots_Backend::create_consignments($consignments);
+            $logistra_order->handle_created_consignments($consignment);
         }
 
 
@@ -439,8 +442,8 @@ class Ajax
         }
 
         foreach ($consignmentsArray as $consignments) {
-            $createConsignmentResponse = Logistra_Robots_Backend::create_consignments($consignments);
-            $logistra_order->handle_created_consignments($createConsignmentResponse);
+            $consignment = Logistra_Robots_Backend::create_consignments($consignments);
+            $logistra_order->handle_created_consignments($consignment);
         }
 
 
@@ -584,9 +587,36 @@ class Ajax
         return self::logistra_get_shipping_methods_all();
     }
 
+    public static function logistra_update_customer_return_options()
+    {
+        self::check_security();
+        $customerReturnMethodsEncoded = sanitize_textarea_field($_REQUEST['customerReturnMethods']);
+        $customerReturnMethodsEncode2 = stripcslashes($customerReturnMethodsEncoded);
+        $customerReturnMethods = json_decode($customerReturnMethodsEncode2);
+
+        update_option('logistra-robots-customer-return-methods', $customerReturnMethods);
+
+        wp_send_json_success(array(
+            'value' => "Oppdatert kunde retur instillinger",
+        ));
+    }
+
+    public static function logistra_update_modules()
+    {
+        self::check_security();
+        $modulesEncoded = sanitize_textarea_field($_REQUEST['modules']);
+        $modulesEncoded2 = stripcslashes($modulesEncoded);
+        $modules = json_decode($modulesEncoded2);
+
+        update_option('logistra-robots-modules', json_encode($modules));
+
+        wp_send_json_success(array(
+            'value' => "Oppdatert moduler",
+            'modules' => $modules
+        ));
+    }
+
     /* PUBLIC METHODS */
-
-
 
     public static function logistra_get_service_partners()
     {
@@ -640,6 +670,219 @@ class Ajax
         wp_send_json_success($response);
     }
 
+    public static function logistra_check_order_for_return()
+    {
+        self::check_security();
+        $orderId = sanitize_text_field($_REQUEST['orderId']);
+        $email = sanitize_text_field($_REQUEST['email']);
+
+        require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-utils-public.php';
+        $response = Logistra_Robots_Utils_Public::customer_can_create_return($orderId, $email);
+        if ($response["error"]) {
+            return wp_send_json_success($response);
+        }
+
+        $order = wc_get_order($orderId);
+        $products = $order->get_items();
+        $productsDataToReturn = array();
+        foreach ($products as $product) {
+            array_push(
+                $productsDataToReturn,
+                $product->get_data()
+            );
+        }
+
+        wp_send_json_success(array_merge($response, array('products' => $productsDataToReturn)));
+    }
+
+    public static function logistra_create_customer_return_order()
+    {
+        self::check_security();
+        $email = sanitize_textarea_field($_REQUEST['email']);
+        $orderId = sanitize_textarea_field($_REQUEST['orderId']);
+        $returnProductsEncoded = sanitize_textarea_field($_REQUEST['returnProducts']);
+        $returnProductsStripped = stripcslashes($returnProductsEncoded);
+        $returnProducts = json_decode($returnProductsStripped);
+        $returnMethodId = sanitize_textarea_field($_REQUEST['returnMethodId']);
+
+        require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-utils-public.php';
+        $response = Logistra_Robots_Utils_Public::customer_can_create_return($orderId, $email);
+        if ($response["error"]) {
+            return wp_send_json_success($response);
+        }
+
+        // Check for valid return method
+        $returnMethods = get_option('logistra-robots-customer-return-methods', array());
+        $returnMethod = false;
+        foreach ($returnMethods as $_returnMethod) {
+            if ($_returnMethod->id == $returnMethodId) {
+                $returnMethod = $_returnMethod;
+            }
+        }
+        if (!$returnMethod) {
+            wp_send_json_success(array_merge($response, array(
+                'error' => true,
+                'messages' => array_merge($response['messages'], array("Fant ikke retur frakt metoden på serveren."))
+            )));
+        }
+        $customerReturnCount = intval(get_post_meta($orderId, 'logistra-robots-customer-return-count', true));
+        $customerReturnCountLimit = 100;
+        if ($customerReturnCount > $customerReturnCountLimit) {
+            wp_send_json_success(array_merge($response, array(
+                'error' => true,
+                'messages' => array_merge($response['messages'], array("Det er allerede opprettet flere enn " . $customerReturnCountLimit . " på denne ordren."))
+            )));
+        }
+
+        // Update order with info
+        $order = wc_get_order($orderId);
+        $orderNoteText = "### Kunde retur bestilt ###";
+        $orderNoteText .= '</br></br>';
+        $orderNoteText .= 'Frakt: <b>' . $returnMethod->text . "</b>";
+        $orderNoteText .= '</br></br>';
+        foreach ($returnProducts as $product) {
+            if ($product->return) {
+                $orderNoteText .=  "<b>" . sanitize_textarea_field($product->name) . "</b>"  . '</br>';
+                $orderNoteText .=  "&nbsp; Antall: " . sanitize_textarea_field($product->quantity) . " / " . sanitize_textarea_field($product->quantityOrdered)  . '</br>';
+                $orderNoteText .=  "&nbsp; Årsak:  " . sanitize_textarea_field($product->reason) . '</br>';
+                if ($product->message != "") {
+                    $orderNoteText .=  "&nbsp; Melding: " . sanitize_textarea_field($product->message) . '</br>';
+                }
+                $orderNoteText .= '</br></br>';
+            }
+        }
+        $orderNoteText .= "";
+
+        // Calcualte weight
+        $weight    = 0;
+        foreach ($order->get_items() as $item) {
+            if ($item['product_id'] > 0) {
+                $toBeReturned = false;
+                foreach ($returnProducts as $_returnProduct) {
+                    if ($_returnProduct->id === $item->get_id() && $_returnProduct->return) {
+                        $toBeReturned = $_returnProduct;
+                    }
+                }
+                if ($toBeReturned) {
+                    $_product = $order->get_product_from_item($item);
+                    if (!is_object($_product)) continue; // skip virtual products
+                    if (!$_product->is_virtual()) {
+                        $product_weight = $_product->get_weight();
+                        if ($product_weight) {
+                            $weight += $product_weight * $toBeReturned->quantity;
+                        }
+                    }
+                }
+            }
+        }
+        if ($weight > 0) $weight = $weight;
+        $weight = apply_filters('logistra_robots_set_order_weight', round($weight, 3, PHP_ROUND_HALF_DOWN), $order->get_id());
+        $orderNoteText .= 'Vekt: <b>' . $weight . "</b>" . "</br>";
+
+
+        // Make call to Cargonizer
+        require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-helpers.php';
+        $transportAgreement = Logistra_Robots_Helpers::get_transport_agreement_for_shipping_method($returnMethod->identifier);
+        $transportAgreementId = $transportAgreement["ta_id"];
+        require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-order.php';
+        $logistra_order = new Logistra_Robots_Order($orderId);
+        $consignmentsArray = $logistra_order->order_to_consignments(array(
+            "productId" => $returnMethod->identifier,
+            "transportAgreementId" => $transportAgreementId,
+            "skipServices" => true,
+            "transportDescription" => "Retur på kundeordre:" . $orderId,
+            "manual" => true,
+            "weight" => $weight,
+            "consigneeMessage" => "Retur bestilt av kunde.",
+            "emailreturnLabel" => true,
+            "autoTransfer" => Logistra_Robots_Utils_Public::is_test() ? false : true,
+        ));
+        if (empty($consignmentsArray)) {
+            wp_send_json_success(array_merge($response, array(
+                'error' => true,
+                'messages' => array_merge($response['messages'], array("Kunne ikke opprette retur etikette."))
+            )));
+        }
+
+        $consignmentResults = array();
+        $trackingLinks = array();
+        $labelLinks = array();
+        foreach ($consignmentsArray as $consignments) {
+            $consignment = Logistra_Robots_Backend::create_consignments($consignments);
+            // fail
+
+            if (!$consignment) {
+                wp_send_json_success(array_merge($response, array(
+                    'error' => true,
+                    'messages' => array_merge($response['messages'], array("Ingen respons ved opprettelse av etikett."))
+                )));
+            }
+
+            if (property_exists($consignment, 'error')) {
+                $messages = array();
+                if (is_string($consignment->error)) {
+                    array_push($messages, $consignment->error);
+                } else if (is_array($consignment->error)) {
+                    foreach ($consignment->error as $error) {
+                        array_push($messages, $error);
+                    }
+                }
+                wp_send_json_success(array_merge($response, array(
+                    'error' => true,
+                    'messages' => array_merge($response['messages'], $messages)
+                )));
+            }
+
+            // success
+            $consignmentId = property_exists($consignment, 'number') ? $consignment->{'number'} : "NO NUMBER FOUND";
+            $consignmentResults[$consignmentId] = array(
+                "label" => "",
+                "tracking" => "",
+                "net" => "",
+                "gross" => "",
+            );
+            $consignmentResults[$consignmentId]['label'] = property_exists($consignment, 'consignment-pdf') ? $consignment->{'consignment-pdf'} : "Not found";
+            $consignmentResults[$consignmentId]['tracking'] = property_exists($consignment, 'tracking-url') ? $consignment->{'tracking-url'} : "Not found";
+            $consignmentResults[$consignmentId]['net'] = property_exists($consignment, 'net') ? $consignment->{'net'} : "Not found";
+            $consignmentResults[$consignmentId]['gross'] = property_exists($consignment, 'gross') ? $consignment->{'gross'} : "Not found";
+
+            update_post_meta($orderId, 'logistra-robots-customer-return-label-' . $consignmentId, $consignmentResults[$consignmentId]['label']);
+            update_post_meta($orderId, 'logistra-robots-customer-return-tracking-' . $consignmentId, $consignmentResults[$consignmentId]['tracking']);
+            update_post_meta($orderId, 'logistra-robots-customer-return-net-' . $consignmentId, $consignmentResults[$consignmentId]['net']);
+            update_post_meta($orderId, 'logistra-robots-customer-return-gross-' . $consignmentId, $consignmentResults[$consignmentId]['gross']);
+            $orderNoteText .= 'Label: <a href=' . $consignmentResults[$consignmentId]['label'] . ' target="_blank">Klikk her</a>' . "</br>";;
+            $orderNoteText .= 'Sporing: <a href=' . $consignmentResults[$consignmentId]['tracking'] . ' target="_blank">Klikk her</a>' . "</br>";;
+            $orderNoteText .= 'Net: <span>' . $consignmentResults[$consignmentId]['net']  . "</span>" . "</br>";;
+            $orderNoteText .= 'Gross: <span>' . $consignmentResults[$consignmentId]['gross'] . "</span>" . "</br>";;
+            array_push($trackingLinks, $consignmentResults[$consignmentId]['tracking']);
+            array_push($labelLinks, $consignmentResults[$consignmentId]['label']);
+        }
+
+        // Update data and que emails
+        update_post_meta($orderId, 'logistra-robots-customer-return-status', "created");
+        update_post_meta($orderId, 'logistra-robots-customer-return-count', $customerReturnCount + 1);
+
+
+        $email_args = array(
+            "orderId" => $orderId,
+            "return_method" => $returnMethod->text,
+            "return_products" => $returnProducts,
+            "trackingLinks" => $trackingLinks,
+        );
+
+        // If one need to debug this action,scedule it 10 min ahead in time. Go into Woocommerce - Status - Scheduled actions and run it from there.
+        // WC()->queue()->schedule_single(strtotime("+10 min"), 'trigger_customer_return_woocommerce_email', array($orderId, $email_args), $group = '');
+        WC()->queue()->add('trigger_customer_return_woocommerce_email', array($email_args),  $group = 'logistra-robots-customer-return');
+
+
+        $order->add_order_note($orderNoteText, 0, true);
+
+        wp_send_json_success(array(
+            'error' => false,
+            'messages' => array(__('Retur opprettet, sjekk din epost.', 'logistra-robots')),
+        ));
+    }
+
     // I dont think this is used
     public static function logistra_get_shipping_method()
     {
@@ -660,10 +903,9 @@ class Ajax
         }
 
         foreach ($consignmentsArray as $consignments) {
-            $createConsignmentResponse = Logistra_Robots_Backend::create_consignments($consignments);
-            $logistra_order->handle_created_consignments($createConsignmentResponse);
+            $consignment = Logistra_Robots_Backend::create_consignments($consignments);
+            $logistra_order->handle_created_consignments($consignment);
         }
-
 
         wp_send_json_success(array(
             'orderId' => $orderId,

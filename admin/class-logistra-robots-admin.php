@@ -88,7 +88,36 @@ class Logistra_Robots_Admin
         add_filter('handle_bulk_actions-edit-shop_order', array($this, 'bulk_action_send_order_transport'), 10, 3);
         // The results notice from bulk action on orders
         add_action('admin_notices', array($this, 'bulk_action_send_order_transport_admin_notice'));
+
+        // Add email for customer returns
+        add_filter('woocommerce_email_classes', array($this, 'add_customer_return_woocommerce_email'), 10);
+        // trigger the email, we MUST initaite the WC()->mailer() class first
+        add_action('trigger_customer_return_woocommerce_email', array($this, 'trigger_customer_return_woocommerce_email'), 11);
     }
+
+    public function add_customer_return_woocommerce_email($email_classes)
+    {
+        $modules = json_decode(get_option('logistra-robots-modules', wp_json_encode(array())));
+        if (in_array("customerReturn", $modules)) {
+            // include our custom email class
+            require_once plugin_dir_path(dirname(__FILE__)) . '/includes/class-wc-customer-return-email.php';
+
+            // add the email class to the list of email classes that WooCommerce loads
+            $email_classes['WC_Customer_Return_Email'] = new WC_Customer_Return_Email();
+        }
+        return $email_classes;
+    }
+
+    public function trigger_customer_return_woocommerce_email($args)
+    {
+        $modules = json_decode(get_option('logistra-robots-modules', wp_json_encode(array())));
+        if (in_array("customerReturn", $modules)) {
+            $mailer = WC()->mailer();
+            $mailer->emails['WC_Customer_Return_Email']->trigger($args);
+        }
+    }
+
+
 
     public function bulk_action_send_order_transport_admin_notice()
     {
@@ -247,13 +276,13 @@ class Logistra_Robots_Admin
 
         $tracking_url = get_post_meta($order->get_id(), 'logistra-robots-tracking-url', true);
 
-        if(get_option("logistra-robots-freight-track-url-email", null) !== 'no' && strlen($tracking_url) > 0){
+        if (get_option("logistra-robots-freight-track-url-email", null) !== 'no' && strlen($tracking_url) > 0) {
             array_push($fields, array(
                 'label' => __('Sporing', 'logistra-robots'),
                 'value' => __(wp_sprintf('<a href="%s">Klikk her</a>', $tracking_url)),
             ));
         }
-      
+
 
         return $fields;
     }
@@ -328,6 +357,8 @@ class Logistra_Robots_Admin
             'security' => wp_create_nonce($this->securityNounce),
             'apikey' => get_option('logistra-robots-apikey', null),
             'token' => get_option('logistra-robots-token', null),
+            'modules' => json_encode(get_option('logistra-robots-modules', wp_json_encode(array()))),
+            'customerReturnMethods' => json_encode(get_option('logistra-robots-customer-return-methods', array())),
             'wildrobotUsername' => get_option('logistra-robots-wildrobot-username', null),
             'settingsCurrentTab' => get_option('logistra-robots-settings-current-tab', null),
             'senderid' => get_option('logistra-robots-senderid', null),
@@ -361,8 +392,8 @@ class Logistra_Robots_Admin
             'freightTrackUrlEmail' => get_option('logistra-robots-freight-track-url-email', "yes"),
             'freeFreightNotice' => get_option('logistra-robots-free-freight-notice', ""),
             'freeFreightAlmostValue' => get_option('logistra-robots-free-freight-almost-value', 0),
-        );
 
+        );
 
         /* 
             Settings.js

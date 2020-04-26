@@ -3,32 +3,35 @@ Contributors: robertosnap
 Donate link: https://wildrobot.app/logistra
 Tags: Cargonizer, Logistra, WildRobot, Frakt, Fraktguide, Bring, Postnord, Posten, helthjem, DHL Express, Schenker, Nor Lines, Ramberg Transport, Toten Transport
 Requires at least: 5.1
-Tested up to: 5.3
+Tested up to: 5.4
 Stable tag: 5.3
 WC requires at least: 3.0.0
-WC tested up to: 3.8.1
+WC tested up to: 4.0.1
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
 Logistra Cargonizer integration for Woocommerce. Freigt administration and print shipping labels from Woocommerce. Requires API key from Logistra that you can get here: https://logistra.no/
 
-[DOCUMENTATION](https://www.wildrobot.app/woocommerce-cargonizer-logistra.html)
+[DOCUMENTATION](https://www.wildrobot.app/cargonizer)
 
 == Description ==
 
-Complete freight and transport management for the Norwegian e-commerce.
+Complete freight and transport management for Norwegian e-commerce.
 
 Features
 
-* Tracking URL
-* Pick from 85 transporters, amoing Bring, Postnord, HeltHjem, DHL etc.
+* Shipping tracking URL in customer emails.
+* Simple setup.
+* Pick from 85 transporters, among Bring, Postnord, HeltHjem, DHL etc.
 * Direct from Woocommerce to Printer.
-* Process orders with printing.
-* Delivery point picker for customers.
-* Support delivery against Companies.
-* Batch transport and prints.
-* Return order management
+* Let customer choose pickup point.
+* Shipping method with free delivery and weight control.
+* Support delivery to organizations.
+* Batch assingment transfers and prints to suite your processes.
+* Return order management.
 * Set weight on orders.
+* Override transport, weight, volume on individual orders.
+* Bulk send orders.
 
 == Installation ==
 
@@ -39,6 +42,17 @@ Features
 1. Start sending orders from Woocommerce to Logistra either from Orders list (rememver to show actions) or from within the edit-order screen.
 
 == Changelog ==
+
+= 2.5.0 =
+* Upgraded modules.
+* ADD customer return addon.
+* FIX Dont send customer number for guest to Cargonizer.
+
+= 2.4.0 =
+* FIX Text in readme.
+
+= 2.3.1 =
+* Fixed buttons to woopress admin style
 
 = 2.3.0 =
 * FIX volume calculation

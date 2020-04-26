@@ -58,6 +58,7 @@ class Logistra_Robots_Backend
                 "Content-type"        => "application/json",
             ),
             'body'    => $body,
+            // 'timeout' => 20000 // Should not be needed.
         ));
 
         $repsponseBody = wp_remote_retrieve_body($response);

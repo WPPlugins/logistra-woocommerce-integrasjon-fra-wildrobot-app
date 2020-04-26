@@ -184,6 +184,7 @@ class Logistra_Robots
 	public function run()
 	{
 		$this->loader->run();
+
 		require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-ajax.php';
 		require_once plugin_dir_path(dirname(__FILE__)) . 'includes/logistra-robots-shipping-method.php';
 	}

@@ -16,7 +16,7 @@
  * Plugin Name:       Freight Integration for Woocommerce & Logistra Cargonizer by WildRobot
  * Plugin URI:        https://www.wildrobot.app/cargonizer
  * Description:       Integration between WooCommerce and Logistra Cargonizer - Freight administration made easy!
- * Version:           2.3.0
+ * Version:           2.5.0
  * Author:            Robertosnap
  * Author URI:        https://www.wildrobot.app
  * License:           GPL-2.0+
@@ -24,9 +24,9 @@
  * Text Domain:       logistra-robots
  * Domain Path:       /languages
  * Requires at least: 5.1
- * Tested up to: 5.3.2
+ * Tested up to: 5.4
  * WC requires at least: 3.0.0
- * WC tested up to: 3.9.3
+ * WC tested up to: 4.0.1
  */
 
 // If this file is called directly, abort.
@@ -39,7 +39,7 @@ if (!defined('WPINC')) {
  * Start at version 1.0.0 and use SemVer - https://semver.org
  * Rename this for your plugin and update it as you release new versions.
  */
-define('LOGISTRA_ROBOTS_PLUGIN_VERSION', '2.3.0');
+define('LOGISTRA_ROBOTS_PLUGIN_VERSION', '2.5.0');
 
 
 /**
@@ -137,28 +137,6 @@ function run_logistra_robots()
 				delete_option('logistra-robots-transport-agreements-hash');
 			}
 		}
-	}
-
-	if (get_option('logistra-robots-current-version') === false) {
-		update_option('logistra-robots-current-version', LOGISTRA_ROBOTS_PLUGIN_VERSION);
-		$proof_of_version_1 = get_option('logistra-robots-transport-agreements-hash');
-		if ($proof_of_version_1 !== false) {
-			$token_now_as_username =  get_option('logistra-robots-token');
-			if ($token_now_as_username !== false) {
-				update_option('logistra-robots-wildrobot-username', $token_now_as_username);
-				delete_option('logistra-robots-transport-agreements-hash');
-			}
-		}
-	}
-
-	if ( substr(LOGISTRA_ROBOTS_PLUGIN_VERSION,0,3) === '2.3' && get_option('logistra-robots-dismissed-warning-upgrade-2303', false) === false) {
-		update_option('logistra-robots-dismissed-warning-upgrade-2303', true);
-		add_action('admin_notices', function () {
-			$class = 'notice notice-info is-dismissible';
-			$message = __('Versjon 2.3.0 har endret kalkuleringen av gratis frakt grenser. Sjekk dette dersom du har satt opp Logistra Woocommerce vekt og gratis frakt fraktmetoder.', 'logistra-robots');
-
-			printf('<div class="%1$s"><p>%2$s</p></div>', esc_attr($class), esc_html($message));
-		});
 	}
 
 	$plugin = new Logistra_Robots();

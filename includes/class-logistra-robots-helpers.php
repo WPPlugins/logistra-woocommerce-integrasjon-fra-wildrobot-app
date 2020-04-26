@@ -259,6 +259,9 @@ class Logistra_Robots_Helpers
                 break;
             }
         }
+        if (!array_key_exists('services', $currentTransportAgreement)) {
+            $currentTransportAgreement["services"] = array("service" => array());
+        }
         // if ($currentTransportAgreement === null) {
         //     throw new Error("Could not find transport agreement");
         // }

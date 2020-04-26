@@ -115,6 +115,147 @@ class Logistra_Robots_Order
         $this->order->add_order_note($orderNoteText);
     }
 
+    public function order_to_consignments($args)
+    {
+        $args = wp_parse_args($args, array(
+            "productId" => null,
+            "transportAgreementId" => null,
+            "packages" => null,
+            "skipServices" => null,
+            "weight" => null,
+            "length" => null,
+            "width" => null,
+            "height" => null,
+            "services" => null,
+            "autoTransfer" => null,
+            "servicePartner" => null,
+            "transportDescription" => null,
+            "manual" => false,
+            "consigneeMessage" => null,
+            "emailreturnLabel" => false
+        ));
+        $consignments = array();
+        $consignmentsArray = array();
+
+        $transport_description = $args['transportDescription'] !== null ? $args['transportDescription'] : $this->get_order_description();
+        $consignee_message =  $args['consigneeMessage'] !== null ? $args['consigneeMessage'] : 'Avsender: ' . esc_html(get_bloginfo("name")) . ', Mottaker: ' . esc_html($this->order->get_formatted_shipping_full_name());
+
+        $shipping_methods = $this->order->get_shipping_methods();
+        $amount_shipping_methods = count($shipping_methods);
+
+        // Customer number = 
+        $cutomer_number = apply_filters(
+            'logistra_robots_parts_cosignee_number',
+            esc_html((string) $this->order->get_customer_id()),
+            $this->order
+        );
+        if (intval($cutomer_number) > 0) {
+            $consignments["consignment"][0]->parts["consignee"]['number'] = $cutomer_number;
+        }
+        /* 
+        Create consignment WITHOUT shipping method
+         */
+        if ($amount_shipping_methods == 0 || $args['manual']) {
+
+            // Use passed autoo transfer arg if set, else use default setting
+            $autoTransfer = ($args['autoTransfer'] !== null) ? $args['autoTransfer'] : (get_option('logistra-robots-selected-transfer-method', null) === "now") ? true : false;
+            if ($args['transportAgreementId'] == null || $args['productId'] == null) {
+                $this->error = true;
+                array_push($this->messages, "Ingen fraktmetode på ordren, da må du spesifisere transport avtale og transport produkt.");
+                return;
+            }
+            $transport_agreement_id = $args['transportAgreementId'];
+            $product_id = $args['productId'];
+            $packages = $args['packages'] !== null ? $args['packages'] : 1;
+            $weight = $args['weight'] != null ? $args['weight'] : $this->calculate_shipping_weight();
+            $consignments = $this->get_consignment_body($transport_agreement_id, $autoTransfer, $product_id, $packages, $transport_description, $weight, $args['emailreturnLabel'], $consignee_message);
+
+            // Dimensions
+            $consignments["consignment"][0]->items[0]["item"]["_attributes"] = array_merge($consignments["consignment"][0]->items[0]["item"]["_attributes"], $this->get_dimensions($args));
+
+            // Return address
+            $consignments["consignment"][0]->parts["return_address"] = $this->get_return_address();
+
+            // Print
+            $printer = get_option('logistra-robots-printer-default', null);
+            $printerInterval = get_option('logistra-robots-printer-interval', null);
+            $printTime = get_option('logistra-robots-printer-interval-time', null);
+            $consignments["print"] = $this->get_print($printer, $printerInterval, $printTime);
+
+            // transfer
+            $transferInterval = get_option('logistra-robots-selected-transfer-method', null);
+            $transferTime = get_option('logistra-robots-selected-transfer-time', null);
+            $consignments["transfer"] = $this->get_transfer($transferInterval, $transferTime, $printTime, $autoTransfer);
+
+            // Services
+            $consignments["consignment"][0]->services["service"] = $this->get_services($args["services"]);
+
+            // Service partner
+            $transport_agreement = Logistra_Robots_Helpers::get_transport_agreement_for_shipping_method($product_id);
+            $carrier = $transport_agreement['ta_carrier'];
+            $selected_pickUpPoint = get_post_meta($this->order->id, '_shipping_service_partner', true);
+            $servicePartner = Logistra_Robots_Helpers::get_spesific_or_closest_pickuppoint2($carrier['name'], $this->order->get_shipping_country(), $this->order->get_shipping_postcode(), $args['servicePartner']);
+            $consignments["consignment"][0]->parts["service_partner"] = $this->get_service_partner($servicePartner);
+
+
+            array_push($consignmentsArray, $consignments);
+        }
+        /* 
+        Create consignment WITH shipping method
+         */ else {
+            foreach ($shipping_methods as $shp) {
+                $shippingMethodValues = Logistra_Robots_Helpers::get_shipping_method_values($shp);
+                $autoTransfer = ($shippingMethodValues['selectedTransferTime'] === null) && (get_option('logistra-robots-selected-transfer-method', null) === "now") ? true : false;
+                $transport_agreement_id = $args['transportAgreementId'] != null ? $args['transportAgreementId'] : $shippingMethodValues["transportAgreementId"];
+                $product_id = $args['productId'] != null ? $args['productId'] : $shippingMethodValues["productIdentifier"];
+                $packages = $args['packages'] !== null ? $args['packages'] : 1;
+                $weight = $args['weight'] != null ? $args['weight'] : $this->calculate_shipping_weight();
+                $consignments = $this->get_consignment_body($transport_agreement_id, $autoTransfer, $product_id, $packages, $transport_description, $weight, $args['emailreturnLabel'], $consignee_message);
+
+                // Dimensions
+                $consignments["consignment"][0]->items[0]["item"]["_attributes"] = array_merge($consignments["consignment"][0]->items[0]["item"]["_attributes"], $this->get_dimensions($args));
+
+                // Return address
+                $consignments["consignment"][0]->parts["return_address"] = $this->get_return_address();
+
+                // Print
+                $shippingMethodSpesificPrinter = ($shippingMethodValues['printer'] !== null && $shippingMethodValues['printer'] !== "");
+                $printer = $shippingMethodSpesificPrinter ? $shippingMethodValues['printer'] : get_option('logistra-robots-printer-default', null);
+                $shippingMethodSpesificPrintTime = ($shippingMethodValues['selectedPrintTime'] !== null && $shippingMethodValues['selectedPrintTime'] !== "");
+                $printerInterval = $shippingMethodSpesificPrintTime ? 'time' : get_option('logistra-robots-printer-interval', null);
+                $printTime = $shippingMethodSpesificPrintTime ? $shippingMethodValues['selectedPrintTime'] : get_option('logistra-robots-printer-interval-time', null);
+                $consignments["print"] = $this->get_print($printer, $printerInterval, $printTime);
+
+                // transfer
+                $shippingMethodSpesificTransferInterval = $shippingMethodValues['selectedTransferTime'] !== null && $shippingMethodValues['selectedTransferTime'] !== "";
+                $transferInterval = $shippingMethodSpesificTransferInterval ? $shippingMethodValues['selectedTransferTime'] : get_option('logistra-robots-selected-transfer-method', null);
+                $shippingMethodSpesificTransferTime = ($shippingMethodValues['selectedTransferTime'] !== null && $shippingMethodValues['selectedTransferTime'] !== "");
+                $transferTime = $shippingMethodSpesificTransferTime ? $shippingMethodValues['selectedTransferTime'] : get_option('logistra-robots-selected-transfer-time', null);
+                $consignments["transfer"] = $this->get_transfer($transferInterval, $transferTime, $printTime, $autoTransfer);
+
+                // Services
+                if ($args['skipServices'] == null) {
+                    $consignments["consignment"][0]->services["service"] = $this->get_services($shippingMethodValues["services"], $shippingMethodValues["transportAgreement"]);
+                }
+
+                // Service partner
+                $selected_pickUpPoint = get_post_meta($this->order->id, '_shipping_service_partner', true);
+                $servicePartner = Logistra_Robots_Helpers::get_spesific_or_closest_pickuppoint($shp, $this->order->get_shipping_country(), $this->order->get_shipping_postcode(), $selected_pickUpPoint);
+                $consignments["consignment"][0]->parts["service_partner"] = $this->get_service_partner($servicePartner);
+
+                array_push($consignmentsArray, $consignments);
+            }
+        }
+
+        $logger = new WC_Logger();
+        $context = array('source' => 'logistra-robots');
+        $logger->info("=====================Order2Consignment start=======================", $context);
+        $logger->info("Loggin order to consignment with id => " . $this->order->id, $context);
+        $logger->info(json_encode($consignmentsArray), $context);
+        $logger->info("=====================Order2Consignment stop=======================", $context);
+        return $consignmentsArray;
+    }
+
     private function get_order_description()
     {
         if (get_option('logistra-robots-consignment-description-product-names', null) === "yes") {
@@ -130,8 +271,11 @@ class Logistra_Robots_Order
         return $transport_description;
     }
 
-    private function get_consignment_body($transport_agreement, $autoTransfer, $product_id, $packages, $transport_description, $weight)
+    private function get_consignment_body($transport_agreement, $autoTransfer, $product_id, $packages, $transport_description, $weight, $email_return_label = false, $consignee_message)
     {
+
+        // email_label_to_consignee
+        // Etiketten må overføres får at epost sendes (men ikke i test)
         return array(
             "consignment" => array(
                 (object) array(
@@ -142,6 +286,7 @@ class Logistra_Robots_Order
                     ),
                     // If no spesific transfer is set and we want to transfer consignments right away we use this 
                     'transfer' => $autoTransfer,
+                    'email_label_to_consignee' => $email_return_label,
                     'values' => array(
                         'value' => array(
                             // Here we need to pass in multiple value elements. We can do it this way and backend will parse it correctly.
@@ -169,11 +314,6 @@ class Logistra_Robots_Order
                     'product' => $product_id,
                     "parts"      => array(
                         "consignee" => array(
-                            "number"   => apply_filters(
-                                'logistra_robots_parts_cosignee_number',
-                                esc_html((string) $this->order->get_customer_id()),
-                                $this->order
-                            ),
                             "name"     => apply_filters('logistra_robots_parts_cosignee_name', esc_html($this->get_name_of_order($this->order->get_formatted_shipping_full_name())), $this->order),
                             "address1" => esc_html($this->order->get_shipping_address_1()),
                             "country"  => apply_filters('logistra_robots_parts_cosignee_country', esc_html(strlen($this->order->get_shipping_country()) == 0 ? "NO" : $this->order->get_shipping_country()),  $this->order),
@@ -205,7 +345,7 @@ class Logistra_Robots_Order
                     ),
                     "messages"   => array(
                         "carrier"   => esc_html($this->order->get_customer_note()),
-                        "consignee" => 'Avsender: ' . esc_html(get_bloginfo("name")) . ', Mottaker: ' . esc_html($this->order->get_formatted_shipping_full_name()),
+                        "consignee" => $consignee_message,
                     ),
                 ),
             ),
@@ -334,7 +474,6 @@ class Logistra_Robots_Order
         );
     }
 
-
     private function get_return_address()
     {
         $array = array();
@@ -360,132 +499,6 @@ class Logistra_Robots_Order
             }
         }
         return $array;
-    }
-
-    public function order_to_consignments($args)
-    {
-        $args = wp_parse_args($args, array(
-            "productId" => null,
-            "transportAgreementId" => null,
-            "packages" => null,
-            "skipServices" => null,
-            "weight" => null,
-            "length" => null,
-            "width" => null,
-            "height" => null,
-            "services" => null,
-            "autoTransfer" => null,
-            "servicePartner" => null,
-        ));
-        $consignments = array();
-        $consignmentsArray = array();
-
-        $transport_description = $this->get_order_description();
-
-        $shipping_methods = $this->order->get_shipping_methods();
-        $amount_shipping_methods = count($shipping_methods);
-        /* 
-        Create consignment WITHOUT shipping method
-         */
-        if ($amount_shipping_methods == 0) {
-
-            // Use passed autoo transfer arg if set, else use default setting
-            $autoTransfer = ($args['autoTransfer'] !== null) ? $args['autoTransfer'] : (get_option('logistra-robots-selected-transfer-method', null) === "now") ? true : false;
-            if ($args['transportAgreementId'] == null || $args['productId'] == null) {
-                $this->error = true;
-                array_push($this->messages, "Ingen fraktmetode på ordren, da må du spesifisere transport avtale og transport produkt.");
-                return;
-            }
-            $transport_agreement_id = $args['transportAgreementId'];
-            $product_id = $args['productId'];
-            $packages = $args['packages'] !== null ? $args['packages'] : 1;
-            $weight = $args['weight'] != null ? $args['weight'] : $this->calculate_shipping_weight();
-            $consignments = $this->get_consignment_body($transport_agreement_id, $autoTransfer, $product_id, $packages, $transport_description, $weight);
-
-            // Dimensions
-            $consignments["consignment"][0]->items[0]["item"]["_attributes"] = array_merge($consignments["consignment"][0]->items[0]["item"]["_attributes"], $this->get_dimensions($args));
-
-            // Return address
-            $consignments["consignment"][0]->parts["return_address"] = $this->get_return_address();
-
-            // Print
-            $printer = get_option('logistra-robots-printer-default', null);
-            $printerInterval = get_option('logistra-robots-printer-interval', null);
-            $printTime = get_option('logistra-robots-printer-interval-time', null);
-            $consignments["print"] = $this->get_print($printer, $printerInterval, $printTime);
-
-            // transfer
-            $transferInterval = get_option('logistra-robots-selected-transfer-method', null);
-            $transferTime = get_option('logistra-robots-selected-transfer-time', null);
-            $consignments["transfer"] = $this->get_transfer($transferInterval, $transferTime, $printTime, $autoTransfer);
-
-            // Services
-            $consignments["consignment"][0]->services["service"] = $this->get_services($args["services"]);
-
-            // Service partner
-            $transport_agreement = Logistra_Robots_Helpers::get_transport_agreement_for_shipping_method($product_id);
-            $carrier = $transport_agreement['ta_carrier'];
-            $selected_pickUpPoint = get_post_meta($this->order->id, '_shipping_service_partner', true);
-            $servicePartner = Logistra_Robots_Helpers::get_spesific_or_closest_pickuppoint2($carrier['name'], $this->order->get_shipping_country(), $this->order->get_shipping_postcode(), $args['servicePartner']);
-            $consignments["consignment"][0]->parts["service_partner"] = $this->get_service_partner($servicePartner);
-
-
-            array_push($consignmentsArray, $consignments);
-        }
-        /* 
-        Create consignment WITH shipping method
-         */ else {
-            foreach ($shipping_methods as $shp) {
-                $shippingMethodValues = Logistra_Robots_Helpers::get_shipping_method_values($shp);
-                $autoTransfer = ($shippingMethodValues['selectedTransferTime'] === null) && (get_option('logistra-robots-selected-transfer-method', null) === "now") ? true : false;
-                $transport_agreement_id = $args['transportAgreementId'] != null ? $args['transportAgreementId'] : $shippingMethodValues["transportAgreementId"];
-                $product_id = $args['productId'] != null ? $args['productId'] : $shippingMethodValues["productIdentifier"];
-                $packages = $args['packages'] !== null ? $args['packages'] : 1;
-                $weight = $args['weight'] != null ? $args['weight'] : $this->calculate_shipping_weight();
-                $consignments = $this->get_consignment_body($transport_agreement_id, $autoTransfer, $product_id, $packages, $transport_description, $weight);
-
-                // Dimensions
-                $consignments["consignment"][0]->items[0]["item"]["_attributes"] = array_merge($consignments["consignment"][0]->items[0]["item"]["_attributes"], $this->get_dimensions($args));
-
-                // Return address
-                $consignments["consignment"][0]->parts["return_address"] = $this->get_return_address();
-
-                // Print
-                $shippingMethodSpesificPrinter = ($shippingMethodValues['printer'] !== null && $shippingMethodValues['printer'] !== "");
-                $printer = $shippingMethodSpesificPrinter ? $shippingMethodValues['printer'] : get_option('logistra-robots-printer-default', null);
-                $shippingMethodSpesificPrintTime = ($shippingMethodValues['selectedPrintTime'] !== null && $shippingMethodValues['selectedPrintTime'] !== "");
-                $printerInterval = $shippingMethodSpesificPrintTime ? 'time' : get_option('logistra-robots-printer-interval', null);
-                $printTime = $shippingMethodSpesificPrintTime ? $shippingMethodValues['selectedPrintTime'] : get_option('logistra-robots-printer-interval-time', null);
-                $consignments["print"] = $this->get_print($printer, $printerInterval, $printTime);
-
-                // transfer
-                $shippingMethodSpesificTransferInterval = $shippingMethodValues['selectedTransferTime'] !== null && $shippingMethodValues['selectedTransferTime'] !== "";
-                $transferInterval = $shippingMethodSpesificTransferInterval ? $shippingMethodValues['selectedTransferTime'] : get_option('logistra-robots-selected-transfer-method', null);
-                $shippingMethodSpesificTransferTime = ($shippingMethodValues['selectedTransferTime'] !== null && $shippingMethodValues['selectedTransferTime'] !== "");
-                $transferTime = $shippingMethodSpesificTransferTime ? $shippingMethodValues['selectedTransferTime'] : get_option('logistra-robots-selected-transfer-time', null);
-                $consignments["transfer"] = $this->get_transfer($transferInterval, $transferTime, $printTime, $autoTransfer);
-
-                // Services
-                if ($args['skipServices'] == null) {
-                    $consignments["consignment"][0]->services["service"] = $this->get_services($shippingMethodValues["services"], $shippingMethodValues["transportAgreement"]);
-                }
-
-                // Service partner
-                $selected_pickUpPoint = get_post_meta($this->order->id, '_shipping_service_partner', true);
-                $servicePartner = Logistra_Robots_Helpers::get_spesific_or_closest_pickuppoint($shp, $this->order->get_shipping_country(), $this->order->get_shipping_postcode(), $selected_pickUpPoint);
-                $consignments["consignment"][0]->parts["service_partner"] = $this->get_service_partner($servicePartner);
-
-                array_push($consignmentsArray, $consignments);
-            }
-        }
-
-        $logger = new WC_Logger();
-        $context = array('source' => 'logistra-robots');
-        $logger->info("=====================Order2Consignment start=======================", $context);
-        $logger->info("Loggin order to consignment with id => " . $this->order->id, $context);
-        $logger->info(json_encode($consignmentsArray), $context);
-        $logger->info("=====================Order2Consignment stop=======================", $context);
-        return $consignmentsArray;
     }
 
     public function get_name_of_order($name)

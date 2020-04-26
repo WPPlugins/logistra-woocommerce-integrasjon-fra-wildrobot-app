@@ -114,14 +114,14 @@ function logistra_robots_shipping_method_init()
                         // }
                         $order_total = $order_total + $product['line_subtotal_tax'];
                     }
-                    
-                    
+
+
                     if ($this->free_treshhold === "yes") {
                         $notice = get_option('logistra-robots-free-freight-notice', null) === "yes";
                         $almost_value = get_option('logistra-robots-free-freight-almost-value', 0);
 
-                        if($order_total >= floatval($this->free_value)){
-                            if($notice === "yes"){
+                        if ($order_total >= floatval($this->free_value)) {
+                            if ($notice === "yes") {
                                 wc_clear_notices();
                                 $message = apply_filters('logistra_robots_free_freight_message', sprintf(__('Du har nå gratis frakt på %s', 'logistra-robots'), $rate['label']));
                                 wc_add_notice($message, 'success');
@@ -129,15 +129,15 @@ function logistra_robots_shipping_method_init()
                             $rate['cost'] = 0;
                             $rate['label'] = $rate['label'] . ' ' . apply_filters('logistra_robots_free_label_title_extended', __('(Gratis)', 'logistra-robots'));
                             $has_cost = true;
-                        } else if( $notice && $almost_value > 0 &&  $order_total >= floatval($this->free_value) - $almost_value ) {
+                        } else if ($notice && $almost_value > 0 &&  $order_total >= floatval($this->free_value) - $almost_value) {
                             wc_clear_notices();
-                            $message = apply_filters('logistra_robots_free_freight_message', sprintf(__('%s kr fra fraktfri levering. <a href="%s">Fortsett å handle</a>', 'logistra-robots'), floatval($this->free_value) - $order_total, wc_get_page_permalink("shop") ));
+                            $message = apply_filters('logistra_robots_free_freight_message', sprintf(__('%s kr fra fraktfri levering. <a href="%s">Fortsett å handle</a>', 'logistra-robots'), floatval($this->free_value) - $order_total, wc_get_page_permalink("shop")));
                             wc_add_notice($message, 'notice');
                         }
                     }
 
-                    if($this->max_value_treshhold === "yes" && $order_total > floatval($this->max_value)){
-                            $valid = false;    
+                    if ($this->max_value_treshhold === "yes" && $order_total > floatval($this->max_value)) {
+                        $valid = false;
                     }
                 }
 
