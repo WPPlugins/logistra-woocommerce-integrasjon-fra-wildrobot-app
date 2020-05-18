@@ -594,10 +594,55 @@ class Ajax
         $customerReturnMethodsEncode2 = stripcslashes($customerReturnMethodsEncoded);
         $customerReturnMethods = json_decode($customerReturnMethodsEncode2);
 
+        foreach ($customerReturnMethods as $key => $customerReturnMethod) {
+            if (property_exists($customerReturnMethod, 'productId')) {
+                $customerReturnMethods[$key]->productId = intval($customerReturnMethod->productId);
+            }
+            if (!property_exists($customerReturnMethod, 'productId') || intval($customerReturnMethod->productId) <= 0) {
+                $query = new WC_Product_Query();
+                $query->set('name', "Retur produkt - " . $customerReturnMethod->identifier);
+                $products = $query->get_products();
+                if (empty($products)) {
+                    $args = array(
+                        'post_author' => get_current_user(),
+                        'post_content' => 'Retur produkt for ' . $customerReturnMethod->identifier,
+                        'post_status' => "Publish", // (Draft | Pending | Publish)
+                        'post_title' => "Retur produkt - " . $customerReturnMethod->identifier,
+                        'post_parent' => '',
+                        'post_type' => "product"
+                    );
+
+                    // Create a simple WooCommerce product
+                    $post_id = wp_insert_post(apply_filters('logistra-robots-create-return-product', $args));
+
+                    // Setting the product type
+                    wp_set_object_terms($post_id, 'simple', 'product_type');
+
+                    // Setting the product price
+                    update_post_meta($post_id, '_price', -80);
+                    update_post_meta($post_id, '_regular_price', -80);
+                    update_post_meta($post_id, '_tax_status', "taxable");
+                    // update_post_meta($post_id, '_visibility', '_visibility_hidden');
+                    //Set product hidden: 
+                    $terms = array('exclude-from-catalog', 'exclude-from-search');
+                    wp_set_object_terms($post_id, $terms, 'product_visibility');
+                    $customerReturnMethods[$key]->productId = $post_id;
+                } else if (count($products) == 1) {
+                    $customerReturnMethods[$key]->productId = $products[0]->id;
+                } else {
+                    wp_send_json_success(array(
+                        "error" => true,
+                        'messages' => array("Feil ved å finne retur produkt for transportprodukt."),
+                    ));
+                }
+            }
+        }
+
+
         update_option('logistra-robots-customer-return-methods', $customerReturnMethods);
 
         wp_send_json_success(array(
-            'value' => "Oppdatert kunde retur instillinger",
+            'messages' => array("Oppdatert kunde retur instillinger"),
         ));
     }
 
@@ -734,6 +779,7 @@ class Ajax
             )));
         }
 
+
         // Update order with info
         $order = wc_get_order($orderId);
         $orderNoteText = "### Kunde retur bestilt ###";
@@ -752,6 +798,7 @@ class Ajax
             }
         }
         $orderNoteText .= "";
+
 
         // Calcualte weight
         $weight    = 0;
@@ -779,6 +826,10 @@ class Ajax
         $weight = apply_filters('logistra_robots_set_order_weight', round($weight, 3, PHP_ROUND_HALF_DOWN), $order->get_id());
         $orderNoteText .= 'Vekt: <b>' . $weight . "</b>" . "</br>";
 
+        $services = "";
+        if ($_returnMethod->identifier === "dhl_domestic_express") {
+            $services = array("dhl_express_return");
+        }
 
         // Make call to Cargonizer
         require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-helpers.php';
@@ -795,7 +846,10 @@ class Ajax
             "weight" => $weight,
             "consigneeMessage" => "Retur bestilt av kunde.",
             "emailreturnLabel" => true,
+            "return" => true,
             "autoTransfer" => Logistra_Robots_Utils_Public::is_test() ? false : true,
+            "services" => $services,
+            "printer" => "9999998"
         ));
         if (empty($consignmentsArray)) {
             wp_send_json_success(array_merge($response, array(
@@ -861,6 +915,46 @@ class Ajax
         // Update data and que emails
         update_post_meta($orderId, 'logistra-robots-customer-return-status', "created");
         update_post_meta($orderId, 'logistra-robots-customer-return-count', $customerReturnCount + 1);
+
+
+
+
+
+
+        // $shop_base_tax_rate = WC_Tax::get_shop_base_rate();
+        // $tax_classes = WC_Tax::get_tax_classes();
+        $return_product_args = array(
+            "quantity" => 1,
+            // "total" => 150,
+        );
+        if ($consignmentResults[$consignmentId]['net'] > 0) {
+            array_merge($return_product_args, array(
+                "subtotal" => -1 * abs($consignmentResults[$consignmentId]['net']),
+            ));
+        }
+        if ($consignmentResults[$consignmentId]['gross'] > 0) {
+            array_merge($return_product_args, array(
+                "total" => -1 *  abs($consignmentResults[$consignmentId]['gross']),
+            ));
+        }
+        $product = new WC_Product($returnMethod->productId);
+        try {
+            $item_id = $order->add_product($product, 1, $return_product_args);
+
+            // if ($item_id) {
+            //     wc_add_order_item_meta($item_id, '_line_total', -150);
+            //     wc_add_order_item_meta($item_id, '_line_subtotal', -150);
+            //     wc_add_order_item_meta($item_id, '_line_tax', -10);
+            //     wc_add_order_item_meta($item_id, '_line_subtotal_tax', -10);
+            // }
+            // wc_add_order_item_meta($order_item_id, '_tax_class', $shop_base_tax_rate[1]["label"]);
+            $order->calculate_taxes();
+        } catch (Exception $e) {
+            $orderNoteText .= '</br></br> Error when adding return product:' . $e->getMessage() . "</br></br>";;
+        }
+
+
+
 
 
         $email_args = array(

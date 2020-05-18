@@ -117,9 +117,11 @@ class Logistra_Robots_Helpers
     {
         $servicePartners = self::get_pickuppoints2($carrier, $country, $postcode);
         $bestMatch = $servicePartners[0];
-        foreach ($servicePartners as $key => $servicePartner) {
-            if (intval($choosenServiceParnterNumber) == intval($servicePartner['number'])) {
-                $bestMatch = $servicePartner;
+        if ($servicePartners !== null) {
+            foreach ($servicePartners as $key => $servicePartner) {
+                if (intval($choosenServiceParnterNumber) == intval($servicePartner['number'])) {
+                    $bestMatch = $servicePartner;
+                }
             }
         }
         return $bestMatch;

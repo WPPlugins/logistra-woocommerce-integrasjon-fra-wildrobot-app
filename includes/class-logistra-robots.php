@@ -72,7 +72,7 @@ class Logistra_Robots
 		if (defined('LOGISTRA_ROBOTS_PLUGIN_VERSION')) {
 			$this->version = LOGISTRA_ROBOTS_PLUGIN_VERSION;
 		} else {
-			$this->version = '1.1.5';
+			$this->version = '2.5.2';
 		}
 		$this->plugin_name = 'logistra-robots';
 

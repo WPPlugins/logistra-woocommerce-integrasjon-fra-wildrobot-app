@@ -132,7 +132,9 @@ class Logistra_Robots_Order
             "transportDescription" => null,
             "manual" => false,
             "consigneeMessage" => null,
-            "emailreturnLabel" => false
+            "emailreturnLabel" => false,
+            "return" => false,
+            "printer" => null,
         ));
         $consignments = array();
         $consignmentsArray = array();
@@ -143,15 +145,8 @@ class Logistra_Robots_Order
         $shipping_methods = $this->order->get_shipping_methods();
         $amount_shipping_methods = count($shipping_methods);
 
-        // Customer number = 
-        $cutomer_number = apply_filters(
-            'logistra_robots_parts_cosignee_number',
-            esc_html((string) $this->order->get_customer_id()),
-            $this->order
-        );
-        if (intval($cutomer_number) > 0) {
-            $consignments["consignment"][0]->parts["consignee"]['number'] = $cutomer_number;
-        }
+
+
         /* 
         Create consignment WITHOUT shipping method
          */
@@ -177,7 +172,7 @@ class Logistra_Robots_Order
             $consignments["consignment"][0]->parts["return_address"] = $this->get_return_address();
 
             // Print
-            $printer = get_option('logistra-robots-printer-default', null);
+            $printer = $args['printer'] === null ? get_option('logistra-robots-printer-default', null) : $args['printer'];
             $printerInterval = get_option('logistra-robots-printer-interval', null);
             $printTime = get_option('logistra-robots-printer-interval-time', null);
             $consignments["print"] = $this->get_print($printer, $printerInterval, $printTime);
@@ -245,6 +240,20 @@ class Logistra_Robots_Order
 
                 array_push($consignmentsArray, $consignments);
             }
+        }
+
+        // Customer number = 
+        $cutomer_number = apply_filters(
+            'logistra_robots_parts_cosignee_number',
+            esc_html((string) $this->order->get_customer_id()),
+            $this->order
+        );
+        if (intval($cutomer_number) > 0) {
+            $consignments["consignment"][0]->parts["consignee"]['number'] = $cutomer_number;
+        }
+
+        if ($consignments["consignment"][0]->product !== "dhl_domestic_express") {
+            $consignments["consignment"][0]->references['consignee'] = "Ordre nr: " . $this->order->id;
         }
 
         $logger = new WC_Logger();
@@ -341,7 +350,6 @@ class Logistra_Robots_Order
                     ),
                     "references" => array(
                         "consignor" => $this->order->id,
-                        "consignee" => "Ordre nr: " . $this->order->id, // Todo .Dersom DHL skal denne ikk fylles ut
                     ),
                     "messages"   => array(
                         "carrier"   => esc_html($this->order->get_customer_note()),
@@ -364,14 +372,14 @@ class Logistra_Robots_Order
         return $array;
     }
 
-    private function get_services($servicesCommaDelimtedStrings, $transportAgreement = null)
+    private function get_services($servicesArray, $transportAgreement = null)
     {
         // Go through every added services and add them to the consignment.
         $array = array();
-        if ($servicesCommaDelimtedStrings == null) {
+        if ($servicesArray == null) {
             return $array;
         }
-        foreach ($servicesCommaDelimtedStrings as $key => $serviceName) {
+        foreach ($servicesArray as $key => $serviceName) {
             if ($serviceName != "") {
                 if ($transportAgreement) {
                     // Skip our own added services by checking the the transport agreeement has this service

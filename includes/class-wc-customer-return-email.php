@@ -127,4 +127,4 @@ class WC_Customer_Return_Email extends WC_Email
     //         'return_products'   => $this->return_products,
     //     ), '', $this->template_base);
     // }
-} // end \WC_Expedited_Order_Email class
+}

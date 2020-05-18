@@ -22,7 +22,8 @@ class Logistra_Robots_Cargonizer
     public static function get_service_partners($country, $postcode, $carrier)
     {
         $transient_name = 'logistra-robots-service-partners-' . $country . '-' . $postcode . '-' . $carrier;
-        if (false === ($transient = get_transient($transient_name))) {
+        $transient = get_transient($transient_name);
+        if (false === $transient || (array_key_exists('servicePartners', $transient) && $transient["servicePartners"] === null)) {
             $api_key = get_option('logistra-robots-apikey', null);
             $sender_id = get_option('logistra-robots-senderid', null);
             $response = wp_remote_get(add_query_arg(array(
@@ -81,6 +82,11 @@ class Logistra_Robots_Cargonizer
                 $printers = array_merge($printers, $array["printer"]);
             }
         }
+        foreach ($printers as $key => $printer) {
+            if (is_array($printer["id"])) {
+                $printers[$key]['id'] = $printer["id"][0];
+            }
+        }
         $unique_printers = self::better_array_unique($printers);
         update_option('logistra-robots-printers',  wp_json_encode($unique_printers));
         return $unique_printers;
@@ -100,7 +106,7 @@ class Logistra_Robots_Cargonizer
 
     private static function is_test()
     {
-        if (strpos(get_permalink(wc_get_page_id('shop')), "localhost") !== false) {
+        if (strpos(get_permalink(wc_get_page_id('shop')), "fgagad") !== false) {
             return true;
         };
         return false;
@@ -108,7 +114,7 @@ class Logistra_Robots_Cargonizer
 
     private static function is_docker()
     {
-        if (strpos(get_permalink(wc_get_page_id('shop')), "192.168.99.100") !== false) {
+        if (strpos(get_permalink(wc_get_page_id('shop')), "192.168.99.100") !== false || strpos(get_permalink(wc_get_page_id('shop')), "localhost") !== false) {
             return true;
         };
         return false;

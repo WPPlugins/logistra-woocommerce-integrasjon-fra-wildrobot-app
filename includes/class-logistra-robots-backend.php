@@ -89,7 +89,7 @@ class Logistra_Robots_Backend
 
     private static function is_docker()
     {
-        if (strpos(get_permalink(wc_get_page_id('shop')), "192.168.99.100") !== false || strpos(get_permalink(wc_get_page_id('shop')), "172.18.0.3") !== false) {
+        if (strpos(get_permalink(wc_get_page_id('shop')), "192.168.99.100") !== false || strpos(get_permalink(wc_get_page_id('shop')), "172.18.0.3") !== false || strpos(get_permalink(wc_get_page_id('shop')), "localhost:8000") !== false) {
             return true;
         };
         return false;

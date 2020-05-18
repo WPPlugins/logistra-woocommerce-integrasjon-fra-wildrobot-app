@@ -43,6 +43,25 @@ Features
 
 == Changelog ==
 
+= 2.5.6 =
+* FIX printer parsing
+
+= 2.5.5 =
+* FIX print select
+
+= 2.5.4 =
+* Fix texts
+
+= 2.5.3 =
+* Fix printer select 
+* Fix order buttons
+
+= 2.5.2 =
+* Fix customer return
+
+= 2.5.1 =
+* FIX DHL format consignment without consignee
+
 = 2.5.0 =
 * Upgraded modules.
 * ADD customer return addon.

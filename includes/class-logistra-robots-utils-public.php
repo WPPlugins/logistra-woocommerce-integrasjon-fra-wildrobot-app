@@ -49,7 +49,7 @@ class Logistra_Robots_Utils_Public
 
     public static function is_test()
     {
-        $test_sites = apply_filters("logistra-robots-test-sites", array("192.168.99.100", "demo2.wildrobot.app"));
+        $test_sites = apply_filters("logistra-robots-test-sites", array("192.168.99.100", "demo2.wildrobot.app", "localhost:8000"));
         $current_site = get_permalink(wc_get_page_id('shop'));
         $is_test = false;
         foreach ($test_sites as $site) {
