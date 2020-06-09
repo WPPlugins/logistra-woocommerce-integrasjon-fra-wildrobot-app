@@ -43,6 +43,10 @@ Features
 
 == Changelog ==
 
+= 2.6.0 =
+* FIX multisite
+* FIX texts
+
 = 2.5.6 =
 * FIX printer parsing
 

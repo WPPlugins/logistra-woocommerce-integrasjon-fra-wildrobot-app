@@ -16,7 +16,7 @@
  * Plugin Name:       Freight Integration for Woocommerce & Logistra Cargonizer by WildRobot
  * Plugin URI:        https://www.wildrobot.app/cargonizer
  * Description:       Integration between WooCommerce and Logistra Cargonizer - Freight administration made easy!
- * Version:           2.5.6
+ * Version:           2.6.0
  * Author:            Robertosnap
  * Author URI:        https://www.wildrobot.app
  * License:           GPL-2.0+
@@ -39,7 +39,7 @@ if (!defined('WPINC')) {
  * Start at version 1.0.0 and use SemVer - https://semver.org
  * Rename this for your plugin and update it as you release new versions.
  */
-define('LOGISTRA_ROBOTS_PLUGIN_VERSION', '2.5.6');
+define('LOGISTRA_ROBOTS_PLUGIN_VERSION', '2.6.0');
 
 
 /**
@@ -82,18 +82,20 @@ require plugin_dir_path(__FILE__) . 'includes/class-logistra-robots.php';
  */
 function run_logistra_robots()
 {
-	/* Check if woocommerce is active */
-	if (!in_array('woocommerce/woocommerce.php', apply_filters('active_plugins', get_option('active_plugins')))) {
-		add_action('admin_notices', function () {
-			$class = 'notice notice-error';
-			$message = __('Du må aktivere Woocommerce for å bruke Logistra integrasjonen.', 'logistra-robots');
+	/* Check if woocommerce is active, cant make this check on multisite */
+	if (!is_multisite()) {
+		if (!in_array('woocommerce/woocommerce.php', apply_filters('active_plugins', get_option('active_plugins')))) {
+			add_action('admin_notices', function () {
+				$class = 'notice notice-error';
+				$message = __('Du må aktivere Woocommerce for å bruke Logistra integrasjonen.', 'logistra-robots');
 
-			printf('<div class="%1$s"><p>%2$s</p></div>', esc_attr($class), esc_html($message));
-		});
-		add_action('admin_init', function () {
-			deactivate_plugins(plugin_basename(__FILE__), true);
-		});
-		return;
+				printf('<div class="%1$s"><p>%2$s</p></div>', esc_attr($class), esc_html($message));
+			});
+			add_action('admin_init', function () {
+				deactivate_plugins(plugin_basename(__FILE__), true);
+			});
+			return;
+		}
 	}
 	// Maybe show notice adjust settings
 	if (get_option('logistra-robots-apikey', null) === null || get_option('logistra-robots-apikey', null) === "") {
