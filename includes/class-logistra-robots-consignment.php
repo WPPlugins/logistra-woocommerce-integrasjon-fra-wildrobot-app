@@ -1,0 +1,837 @@
+<?php
+
+class Logistra_Robots_Consignment
+{
+    public static function handle_consignment_respons($consignment_response, $args)
+    {
+        $args = wp_parse_args($args, [
+            "orderId" => null,
+            "logSentBefore" => true,
+            "completeOrder" => true,
+            "title" => null
+        ]);
+        if ($args['title'] === null) {
+            $orderNoteText = "<b>Levering opprettet</b>";
+        } else {
+            $orderNoteText = "<b>" . $args['title'] . "</b>";
+        }
+        $orderNoteText .= '</br></br>';
+        $messages = array();
+
+        /* no reponse */
+        if ($consignment_response === null || $consignment_response === 404 || empty($consignment_response)) {
+            throw new Exception(__('Ingen kobling til fraktserver.', 'logistra-robots'));
+        }
+
+        /* error */
+        if (property_exists($consignment_response, 'error')) {
+            if (is_string($consignment_response->error)) {
+                $orderNoteText .=  substr($consignment_response->error, 0, 80) . '</br>';
+                array_push($messages, substr($consignment_response->error, 0, 80));
+            } else if (is_array($consignment_response->error)) {
+                foreach ($consignment_response->error as $error) {
+                    $orderNoteText .= substr($error, 0, 80) . '</br>';
+                    array_push($messages, substr($error, 0, 80));
+                }
+            }
+            if ($args['orderId'] !== null) {
+                $order = wc_get_order($args['orderId']);
+                $orderNoteText .= __('Det oppsto en feil ved sending av denne ordren til Logistra.', 'logistra-robots');
+                $orderNoteText .= '</br></br>';
+                $order->add_order_note($orderNoteText);
+            }
+            $messagesAsString = implode(",", $messages);
+            throw new Exception($messagesAsString ? $messagesAsString : "Fant ingen feilmelding.");
+        }
+
+        /* Log order created */
+        if (property_exists($consignment_response, 'id') && property_exists($consignment_response, 'number')) {
+            $orderNoteText .= "<b>Sendingsnummer</b>" . '</br>';
+            $orderNoteText .= $consignment_response->{'number'} . '</br>';
+            $orderNoteText .= '</br>';
+            if (property_exists($consignment_response, 'product') && property_exists($consignment_response->product, 'name')) {
+                array_push($messages, sprintf(__("Levering %s opprettet med %s"), $consignment_response->{'number'}, $consignment_response->product->name));
+            } else {
+                array_push($messages, sprintf(__("Levering %s opprettet"), $consignment_response->{'number'}));
+            }
+        }
+
+        /* Cost estimate */
+        if (property_exists($consignment_response, 'cost-estimate-gross') &&  $consignment_response->{'cost-estimate-gross'} != 0) {
+            $orderNoteText .= '<b>' . __('Estimert fraktkost:', 'logistra-robots') . '</b>' . '</br>';
+            $orderNoteText .= sprintf(__('Kr. %s eks. mva.', 'logistra-robots'), $consignment_response->{'cost-estimate-gross'}) . '</br>';
+            $orderNoteText .= '</br>';
+            array_push($messages, sprintf(__("Estimert fraktkost: %s"), $consignment_response->{'cost-estimate-gross'}));
+        }
+
+        /* tracking-url */
+        if (property_exists($consignment_response, 'tracking-url')) {
+            $orderNoteText .= '<b>' . __('Sporing:', 'logistra-robots') . '</b>' . '</br>';
+            $orderNoteText .= sprintf('<a href="%2$s" target="_blank">%1$s</a> ', __('Klikk for å spore pakken:', 'logistra-robots'), $consignment_response->{'tracking-url'}) . '</br>';
+            $orderNoteText .= '</br>';
+            if ($args['orderId'] !== null) {
+                update_post_meta($args['orderId'], 'logistra-robots-tracking-url', $consignment_response->{'tracking-url'});
+            }
+        }
+
+        /* consignment-pdf */
+        if (property_exists($consignment_response, 'consignment-pdf')) {
+            $orderNoteText .= '<b>' . __('Etikett:', 'logistra-robots') . '</b>' . '</br>';
+            $orderNoteText .= sprintf('<a href="%2$s" target="_blank">%1$s</a> ', __('Klikk her for å laste ned:', 'logistra-robots'), $consignment_response->{'consignment-pdf'}) . '</br>';
+            $orderNoteText .= '</br>';
+        }
+
+        /* Log if we have sent this order before */
+        if ($args['logSentBefore'] === true && $args['orderId'] !== null) {
+            if (!update_post_meta($args['orderId'], 'logistra-robots-sent', 'yes')) {
+                $orderNoteText .= '<b>Nb!</b>' . '</br>';
+                $orderNoteText .= __('- Denne ordren har tidligere blitt sendt til Logistra Cargonizer.', 'logistra-robots') . '</br>';
+            }
+        }
+
+        /* Order related actions */
+        if ($args['orderId'] !== null) {
+            $order = wc_get_order($args['orderId']);
+
+            /* Should we complete the order */
+            if ($args['completeOrder'] === true && (get_option('logistra-robots-setting-complete-order') == 'yes') ? true : false) {
+                if (wc_is_order_status('wc-completed')) {
+                    $order->update_status('completed');
+                    $orderNoteText .= __('- Ordren ble fullført ved opprettelse av levering.', 'logistra-robots') . '</br>';
+                }
+            }
+
+            /* Log info to order */
+            $order = wc_get_order($args['orderId']);
+            $order->add_order_note($orderNoteText);
+        }
+
+
+        return $messages;
+    }
+
+
+
+    public static function create_consignment($args)
+    {
+        $args = wp_parse_args($args, [
+            "orderId" => null,
+            'shippingMethod' => null,
+            "transportAgreementId" => null,
+            "transportProductIdentifier" => null,
+            "packages" => null,
+            "weight" => null,
+            "transferNow" => null,
+            'transportDescription' => null,
+            "consigneeMessage" => null,
+            "carrierMessage" => null,
+            "length" => null,
+            "width" => null,
+            "height" => null,
+            "returnAddress" => null,
+            "printerDefault" => null,
+            "printerInterval" => null,
+            "printTime" => null,
+            "transferInterval" => null,
+            "transferTime" => null,
+            "services" => null,
+            "carrier" => null,
+            "pickuppoint" => null,
+            "country" => null,
+            "postcode" => null,
+            "emailLabel" => null,
+            "bookingRequest" => null,
+            "consignee" => null,
+            "verification" => null
+        ]);
+
+        $output = array();
+
+        // All variables set her may be overriden later if args provided
+        if ($args['shippingMethod'] !== null) {
+            require_once plugin_dir_path(dirname(__FILE__)) .
+                'includes/class-logistra-robots-options.php';
+            $shipping_method_options = Logistra_Robots_Options::get_shipping_method_options($args['shippingMethod']);
+
+            /* transferNow */
+            if ($shipping_method_options['selectedTransferTime'] === null && get_option('logistra-robots-selected-transfer-method', null) === "now") {
+                $output['transferNow'] = true;
+            } else {
+                $output['transferNow'] = false;
+            }
+
+            /* transportAgreementId */
+            if ($shipping_method_options["transportAgreementId"] !== null) {
+                $output['transportAgreementId'] = $shipping_method_options["transportAgreementId"];
+            }
+
+            /* transportProductIdentifier */
+            if ($shipping_method_options["productIdentifier"] !== null) {
+                $output['transportProductIdentifier'] = $shipping_method_options["productIdentifier"];
+            }
+
+            /* print */
+            $shippingMethodSpesificPrinter = ($shipping_method_options['printer'] !== null && $shipping_method_options['printer'] !== "");
+            if ($shippingMethodSpesificPrinter) {
+                $output['printerDefault']  = $shipping_method_options['printer'];
+            } else {
+                $output['printerDefault'] = get_option('logistra-robots-printer-default', null);
+            }
+            $shippingMethodSpesificPrintTime = ($shipping_method_options['selectedPrintTime'] !== null && $shipping_method_options['selectedPrintTime'] !== "");
+            if ($shippingMethodSpesificPrintTime) {
+                $printerInterval = 'time';
+                $printTime = $shipping_method_options['selectedPrintTime'];
+            } else {
+                $printerInterval =  get_option('logistra-robots-printer-interval', null);
+                $printTime = get_option('logistra-robots-printer-interval-time', null);
+            }
+            $output['printTime'] = self::get_print_time($printerInterval, $printTime);
+
+
+            /* transfer */
+            $shippingMethodSpesificTransferInterval = $shipping_method_options['selectedTransferTime'] !== null && $shipping_method_options['selectedTransferTime'] !== "";
+            if ($shippingMethodSpesificTransferInterval) {
+                $output['transferInterval'] = $shipping_method_options['selectedTransferTime'];
+            } else {
+                $output['transferInterval']  = get_option('logistra-robots-selected-transfer-method', null);
+            }
+            $shippingMethodSpesificTransferTime = ($shipping_method_options['selectedTransferTime'] !== null && $shipping_method_options['selectedTransferTime'] !== "");
+            if ($shippingMethodSpesificTransferTime) {
+                $transferTime = $shipping_method_options['selectedTransferTime'];
+            } else {
+                $transferTime = get_option('logistra-robots-selected-transfer-time', null);
+            }
+            $transferTime = $shippingMethodSpesificTransferTime ? $shipping_method_options['selectedTransferTime'] : get_option('logistra-robots-selected-transfer-time', null);
+            $output["transferTime"] = self::get_transfer_time($output['transferInterval'], $transferTime, $output['printTime']);
+
+            /* Services */
+            $output["services"]  = $shipping_method_options["services"];
+
+            /* servicePartner */
+            if ($args["orderId"] !== null && $shipping_method_options['carrier'] !== null) {
+                $output["pickuppoint"] = get_post_meta($args["orderId"], '_shipping_service_partner', true);
+                $output["servicePartner"] = self::get_pickupoint_for_order($output["pickuppoint"], $shipping_method_options['carrier'], $args["orderId"]);
+            }
+        }
+
+        /* transferNow */
+        require_once plugin_dir_path(dirname(__FILE__)) .
+            'includes/class-logistra-robots-utils.php';
+        if (Logistra_Robots_Utils::is_test()) {
+            $output['transferNow'] = false;
+        } else if ($args['transferNow'] !== null) {
+            $output['transferNow'] = $args['transferNow'];
+        } else {
+            $output['transferNow'] = get_option('logistra-robots-selected-transfer-method', null) === "now";
+        }
+
+        /* transportDescription */
+        if ($args['transportDescription'] !== null) {
+            $output['transportDescription'] = $args['transportDescription'];
+        } elseif ($args['orderId'] !== null) {
+            $output['transportDescription'] = self::get_transport_description_from_order(
+                $args['orderId']
+            );
+        } else {
+            throw new Exception('Fant ikke tranport beskrivelse');
+        }
+
+        /* consignee */
+        if ($args['consignee'] !== null) {
+            if ($args['consignee']['name'] !== null) {
+                $output['consignee']['name'] = $args['consignee']['name'];
+            } else {
+                throw new Exception('Må definere consignee navn når du overskriver consignee.');
+            }
+            if ($args['consignee']['address1'] !== null) {
+                $output['consignee']['address1'] = $args['consignee']['address1'];
+            } else {
+                throw new Exception('Må definere consignee address1 når du overskriver consignee.');
+            }
+            if ($args['consignee']['country'] !== null) {
+                $output['consignee']['country'] = $args['consignee']['country'];
+            } else {
+                $output['consignee']['country'] = "NO";
+            }
+            if ($args['consignee']['postcode'] !== null) {
+                $output['consignee']['postcode'] = $args['consignee']['postcode'];
+            } else {
+                throw new Exception('Må definere consignee postcode når du overskriver consignee.');
+            }
+            if ($args['consignee']['city'] !== null) {
+                $output['consignee']['city'] = $args['consignee']['postcode'];
+            } else {
+                throw new Exception('Må definere consignee by(city) når du overskriver consignee.');
+            }
+            if ($args['consignee']['phone'] !== null) {
+                $output['consignee']['phone'] = $args['consignee']['phone'];
+            }
+            if ($args['consignee']['mobile'] !== null) {
+                $output['consignee']['mobile'] = $args['consignee']['mobile'];
+            }
+            if ($args['consignee']['email'] !== null) {
+                $output['consignee']['email'] = $args['consignee']['email'];
+            }
+            if ($args['consignee']['contactPerson'] !== null) {
+                $output['consignee']['contact-person'] = $args['consignee']['contactPerson'];
+            }
+            if ($args['consignee']['address2'] !== null) {
+                $output['consignee']['address2'] = $args['consignee']['address2'];
+            }
+        } else if ($args['orderId'] !== null) {
+            $output['consignee'] = self::get_consignee_for_order($args['orderId']);
+        } else {
+            throw new Exception('Du må enten sende inn Ordre ID eller Consignee (navn, adresse, by, postkode).');
+        }
+
+        /* weight */
+        if ($args['weight'] !== null) {
+            $output['weight'] = $args['weight'];
+        } elseif (get_option('logistra-robots-static-weight-on-orders') === 'yes') {
+            $output['weight'] = get_option('logistra-robots-static-weight-in-kg', 0);
+        } elseif ($args['orderId'] !== null) {
+            $output['weight'] = self::get_weight_for_order(
+                $args['orderId']
+            );
+        } else {
+            throw new Exception('Fant ikke vekt. Du kan sette en statisk fast vekt i Woocommerce -> Logistra -> Instillinger');
+        }
+
+        /* transportAgreementId */
+        if ($args['transportAgreementId'] !== null) {
+            $output['transportAgreementId'] = $args['transportAgreementId'];
+        } else if (!array_key_exists("transportAgreementId", $output)) {
+            throw new Exception('Ordre ikke tilkoblet et fraktprodukt. Sett opp dette eller vurder å overkjør ordre.');
+        }
+
+        /* transportProductIdentifier */
+        if ($args["transportProductIdentifier"] !== null) {
+            $output['transportProductIdentifier'] = $args["transportProductIdentifier"];
+        } else if (!array_key_exists("transportProductIdentifier", $output)) {
+            throw new Exception('Må enten definere en ordre som har en fraktmetode med tilkoblet transportprodukt eller et spesifikkt transportprodukt.');
+        }
+
+        /* packages */
+        if ($args["packages"] !== null) {
+            $output['packages'] = $args["packages"];
+        }
+        /* bookingRequest */
+        if ($args["bookingRequest"] !== null) {
+            $output['bookingRequest'] = $args["bookingRequest"];
+        } else {
+            $output['bookingRequest'] = get_option('logistra-robots-activated-manual-pickup', null) == "yes";
+        }
+        /* consignee_message */
+        if ($args["consigneeMessage"] !== null) {
+            $output['consigneeMessage'] = $args["consigneeMessage"];
+        } else if ($args["orderId"] !== null) {
+            $output['consigneeMessage'] = self::get_consignee_message_from_order($args["orderId"]);
+        } else {
+            $output['consigneeMessage'] =  'Avsender: ' . esc_html(get_bloginfo("name"));
+        }
+
+        /* carrier_message */
+        if ($args["carrierMessage"] !== null) {
+            $output['carrierMessage'] = $args["carrierMessage"];
+        } else if ($args["orderId"] !== null) {
+            $output['consigneeMessage'] = self::get_carrier_message_for_order($args["orderId"]);
+        }
+        /* packages - calculate if volume not set*/
+        if ($args['length'] !== null && $args['height'] !== null && $args['width'] !== null && $args['volume'] === null) {
+            $output['dimensions'] = self::get_dimensions($args);
+        } else if ($args['length'] !== null && $args['height'] !== null && $args['width'] !== null && $args['volume'] !== null) {
+            $output['dimensions'] = array(
+                'length' => $args['length'],
+                'height' => $args['height'],
+                'width' => $args['width'],
+                'volume' => $args['volume'],
+            );
+        }
+
+        /* returnAddress */
+        if ($args['returnAddress'] !== null) {
+            $output['returnAddress'] = self::get_return_address();
+        }
+
+        /* printerDefault */
+        if ($args['printerDefault'] !== null) {
+            $output['printerDefault'] = $args['printerDefault'];
+        } else if (!array_key_exists("printerDefault", $output)) {
+            $output['printerDefault'] = get_option('logistra-robots-printer-default', null);
+        }
+
+        /* printerInterval */
+        if ($args['printerInterval'] !== null && $args['printTime'] !== null) {
+            $output['printTime'] = self::get_print_time($args['printerInterval'], $args['printTime']);
+        } else if (!array_key_exists("printTime", $output)) {
+            $printerInterval = get_option('logistra-robots-printer-interval', null);
+            $printTime = get_option('logistra-robots-printer-interval-time', null);
+            $output['printTime'] = self::get_print_time($printerInterval, $printTime);
+        }
+
+        /* transferTime */
+        if ($args['transferInterval'] !== null && $args['transferTime'] !== null) {
+            $output['transferTime'] = self::get_print_time($args['transferInterval'], $args['transferTime'], $output['printTime']);
+        } else if (!array_key_exists("transferTime", $output)) {
+            $transferInterval = get_option('logistra-robots-selected-transfer-method', null);
+            $transferTime = get_option('logistra-robots-selected-transfer-time', null);
+            $output['transferTime'] = self::get_transfer_time($transferInterval, $transferTime, $output['printTime']);
+        }
+
+        // services
+        if ($args["services"] !== null) {
+            $output["services"] = $args['services'];
+        }
+        // email_label
+        if ($args["emailLabel"] !== null) {
+            $output["email_label"] = $args['emailLabel'];
+        }
+
+        /* servicePartner */
+        if ($args["orderId"] !== null && $args['carrier'] !== null) {
+            $output["pickuppoint"] = get_post_meta($args["orderId"], '_shipping_service_partner', true);
+            $output["servicePartner"] = self::get_pickupoint_for_order($output["pickuppoint"], $shipping_method_options['carrier'], $args["orderId"]);
+        } else if ($args["orderId"] !== null && $args['carrier'] !== null && $args["country"] !== null && $args['postcode'] !== null && $args['pickuppoint'] !== null) {
+            $output["pickuppoint"] = $args['pickuppoint'];
+            $output["servicePartner"] = self::get_pickupoint($args['pickuppoint'], $args['carrier'],  $args["country"], $args['postcode']);
+        }
+
+        // orderId
+        if ($args["orderId"] !== null) {
+            $output["orderId"] = $args['orderId'];
+        }
+
+        // bookingRequest
+        if ($args["bookingRequest"] !== null) {
+            $output["bookingRequest"] = $args['bookingRequest'];
+        }
+
+        // verification
+        if ($args["verification"] !== null) {
+            $output["verification"] = $args['verification'];
+        }
+
+
+        $json = self::create_json_consignment($output);
+        return $json;
+    }
+
+    private static function create_json_consignment($args)
+    {
+        $args = wp_parse_args($args, [
+            "packages" => 1,
+            "email_label" => false,
+            "services" => array(),
+            "print" => false,
+            "estimate" => true,
+            "email_label" => false,
+            "bookingRequest" => false,
+            "consigneeMessage" => null,
+            "carrierMessage" => null,
+            "dimensions" => null,
+            "returnAddress" => null,
+            "orderId" => null,
+            "verification" => "yes",
+            'servicePartner' => null,
+        ]);
+
+        // Check for data errors
+        if (empty($args["services"])) {
+            $args["services"] = [];
+        }
+
+        // Verfication
+        if ($args['verification'] === "yes") {
+            if (empty($args['printerDefault'])) {
+                throw new Exception('Fant ingen printer definert for oppdraget. Standard printer kan defineres i Woocommerce -> Instillinger -> Logistra');
+            }
+            if (empty($args['transportAgreementId'])) {
+                throw new Exception('Fant ingen transport avtale id');
+            }
+            if (empty($args['transportProductIdentifier'])) {
+                throw new Exception('Fant ingen transport produkt');
+            }
+            if (empty($args['consignee'])) {
+                throw new Exception('Fant ingen transport mottaker');
+            }
+        }
+        $consignmentArray = array(
+            "print" => array(
+                'printerDefault' => $args['printerDefault'],
+                'printTime' => $args['printTime'],
+            ),
+            "transfer" => array(
+                'transferTime' =>  $args['transferTime'],
+                'auto' => $args['transferNow'],
+            ),
+            "consignment" => array(
+                (object) array(
+                    '_attributes' => array(
+                        'transport_agreement' =>  $args['transportAgreementId'],
+                        'print' => $args['print'],
+                        'estimate' => $args['estimate'],
+                    ),
+                    'transfer' => $args['transferNow'],
+                    'email_label_to_consignee' => $args['email_label'],
+                    'values' => array(
+                        'value' => array(
+                            (object) array(
+                                '_attributes' => array(
+                                    'name' => 'provider',
+                                    'value' => "WildRobot.app",
+                                )
+                            ),
+                            (object) array(
+                                '_attributes' => array(
+                                    'name' => 'provider-email',
+                                    'value' => "bipbop@wildrobot.app",
+                                )
+                            ),
+                            (object) array(
+                                '_attributes' => array(
+                                    'name' => 'provider-version',
+                                    'value' => LOGISTRA_ROBOTS_PLUGIN_VERSION,
+                                )
+                            )
+                        ),
+                    ),
+                    "booking_request" => $args['bookingRequest'],
+                    'product' => $args["transportProductIdentifier"],
+                    "parts"      => array(
+                        "consignee" => $args['consignee'],
+                    ),
+                    "items"      => array(
+                        array(
+                            "item" => array(
+                                "_attributes" => array(
+                                    "amount"      => $args['packages'],
+                                    "description" => substr($args['transportDescription'], 0, 200),
+                                    "type"        => "PK",
+                                    "weight"      => $args['weight'],
+                                ),
+                            )
+                        ),
+                    ),
+                ),
+            ),
+        ); // END consignments array
+
+        if ($args['carrierMessage'] !== null) {
+            $consignmentArray["consignment"][0]->messages["carrier"] = $args['carrierMessage'];
+        }
+        if ($args['consigneeMessage'] !== null) {
+            $consignmentArray["consignment"][0]->messages["consignee"] = $args['consigneeMessage'];
+        }
+
+        if ($args['servicePartner'] !== null) {
+            $consignmentArray["consignment"][0]->parts["service_partner"] = array(
+                "number" => $args['servicePartner']["number"],
+                "name" => $args['servicePartner']["name"],
+                "address1" =>  array_key_exists('address1', $args['servicePartner']) ? $args['servicePartner']["address1"] : "",
+                "postcode" => $args['servicePartner']["postcode"],
+                "city" => $args['servicePartner']["city"],
+                "country" => $args['servicePartner']["country"],
+            );
+        }
+
+        if ($args['orderId'] !== null) {
+
+            $consignmentArray["consignment"][0]->values["value"] = array_merge($consignmentArray["consignment"][0]->values["value"], array(
+                (object) array(
+                    '_attributes' => array(
+                        'name' => 'ordre_id',
+                        'value' => $args['orderId'],
+                    )
+                )
+            ));
+
+            $consignmentArray["consignment"][0]->references["consignor"] = $args['orderId'];
+            $consignmentArray["consignment"][0]->references["consignee"] = "Ordre nr: " . $args['orderId'];
+        }
+
+        if ($args['dimensions'] !== null) {
+            $consignmentArray["consignment"][0]->items[0]["item"]["_attributes"] = array_merge($consignmentArray["consignment"][0]->items[0]["item"]["_attributes"], $args['dimensions']);
+        }
+        if ($args['returnAddress'] !== null) {
+            $consignmentArray["consignment"][0]->parts["return_address"] = $args['returnAddress'];
+        }
+        // Services
+        $serviceArray = array();
+        foreach ($args['services'] as $service) {
+            if (is_array($service)) {
+                if ($service['identifier'] === "wildrobot_booking_request") {
+                    $consignmentArray["consignment"][0]->booking_request = true;
+                    continue;
+                }
+                array_push($serviceArray, (object) array(
+                    '_attributes' => array(
+                        'id' => $service['identifier'],
+                    )
+                ));
+            } else {
+                if ($service->identifier === "wildrobot_booking_request") {
+                    $consignmentArray["consignment"][0]->booking_request = true;
+                    continue;
+                }
+                array_push($serviceArray, (object) array(
+                    '_attributes' => array(
+                        'id' => $service->identifier,
+                    )
+                ));
+            }
+        }
+        $consignmentArray["consignment"][0]->services["service"] =  $serviceArray;
+
+        // Handle spesific rules
+        if ($consignmentArray["consignment"][0]->product === "dhl_domestic_express") {
+            unset($consignmentArray["consignment"][0]->references["consignee"]);
+        }
+        return apply_filters('logistra-robots-consignment', $consignmentArray);
+    }
+
+    public static function create_consignment_with_shipping_method($args)
+    {
+        if ($args['orderId'] === null) {
+            throw new Exception('Kan ikke lage consingment fra fraktmetode uten ordre id');
+        }
+        $order = wc_get_order($args['orderId']);
+        $shipping_methods = $order->get_shipping_methods();
+        foreach ($shipping_methods as $shipping_method) {
+            $args['shippingMethod'] = $shipping_method;
+            break; // TODO - Handle multiple shipping methods
+        }
+        return self::create_consignment($args);
+    }
+
+    private static function get_consignee_for_order($orderId)
+    {
+        $order = wc_get_order($orderId);
+        return array(
+            "name"     => apply_filters('logistra_robots_parts_cosignee_name', self::get_name_for_order($orderId)),
+            "address1" => $order->get_shipping_address_1(),
+            "country"  => apply_filters('logistra_robots_parts_cosignee_country', strlen($order->get_shipping_country()) == 0 ? "NO" : $order->get_shipping_country(),  $orderId),
+            "postcode" => $order->get_shipping_postcode(),
+            "city"     => $order->get_shipping_city(),
+            "phone"    => $order->get_billing_phone(),
+            "mobile"   => $order->get_billing_phone(),
+            "email"    => $order->get_billing_email(),
+            "contact-person"    => $order->get_formatted_shipping_full_name(),
+            "address2"    => $order->get_shipping_address_2(),
+        );
+    }
+    private static function get_carrier_message_for_order($orderId)
+    {
+        $order = wc_get_order($orderId);
+        return esc_html($order->get_customer_note());
+    }
+    private static function get_name_for_order($orderId)
+    {
+        $order = wc_get_order($orderId);
+        $name = $order->get_formatted_shipping_full_name();
+        // Should we add company information
+        if (get_option('logistra-robots-add-org-name-to-order') == 'yes') {
+            $org_name_from_order = $order->get_shipping_company() ? $order->get_shipping_company() : $order->get_billing_company();
+            if ($org_name_from_order) {
+                // removed Name
+                $name = $org_name_from_order . " v/" . $name;
+            } else {
+                // try to get it from the user
+                $org_name_from_customer = (get_user_meta($order->get_customer_id(), 'shipping_company', true))
+                    ? get_user_meta($order->get_customer_id(), 'shipping_company', true)
+                    : get_user_meta($order->get_customer_id(), 'billing_company', true);
+                if ($org_name_from_customer) {
+                    $name = $org_name_from_customer  . " v/" . $name;
+                }
+            }
+            return $name;
+        }
+        return $name;
+    }
+
+    private static function get_pickupoint_for_order($selected_pickuppoint, $carrier, $orderId)
+    {
+        $order = wc_get_order($orderId);
+        $country = $order->get_shipping_country();
+        $postcode = $order->get_shipping_postcode();
+        return self::get_pickupoint($selected_pickuppoint, $carrier, $country, $postcode);
+    }
+
+    private static function get_pickupoint($selected_pickuppoint, $carrier, $country, $postcode)
+    {
+        require_once plugin_dir_path(dirname(__FILE__)) .
+            'includes/class-logistra-robots-cargonizer.php';
+        $servicePartnersObject = Logistra_Robots_Cargonizer::get_service_partners(
+            $country,
+            $postcode,
+            $carrier
+        );
+        $servicePartners = $servicePartnersObject["servicePartners"];
+        $bestMatch = $servicePartners[0];
+        foreach ($servicePartners as $key => $servicePartner) {
+            if (intval($selected_pickuppoint) == intval($servicePartner['number'])) {
+                $bestMatch = $servicePartner;
+            }
+        }
+        return $bestMatch;
+    }
+
+    private static function get_print_time($printerInterval, $printTimeString)
+    {
+        // Calculate local time
+        $nowLocal = strToTime(current_time('mysql'));
+        switch ($printerInterval) {
+            case 'time':
+                $printTimeDate = strtotime($printTimeString);
+                $printTimeInFuture = $printTimeDate - $nowLocal > 0 ? true : false;
+                if ($printTimeInFuture) {
+                    $printTime = $printTimeDate;
+                } else {
+                    $printTime = strToTime(' +1day', $printTimeDate);
+                }
+                break;
+            case 'manual':
+                $printTime = strtotime('+59 year');
+                break;
+            default:
+                $printTime = $nowLocal;
+                break;
+        }
+        // Print time must be UTC 
+        return self::localToUTCtime($printTime);/* + $diffUTC, */
+    }
+
+    private static function get_transfer_time($transferInterval, $transferTimeString, $printTime)
+    {
+        $nowLocal = strToTime(current_time('mysql'));
+        switch ($transferInterval) {
+            case 'time':
+                $transferTimeDate = strtotime($transferTimeString);
+                // $future = $nowLocal - $transferTimeDate ? false : true;
+                $transferTimeAfterPrintTime = $transferTimeDate - $printTime > 0 ? true : false;
+                if ($transferTimeAfterPrintTime) {
+                    $transferTime = $transferTimeDate;
+                } else {
+                    $transferTime = strToTime(' +1day', $transferTimeDate);
+                }
+                break;
+            case 'manual':
+                $transferTime = strtotime('+59 year');
+                break;
+            case 'none':
+                $transferTime = strToTime('+59 year');
+                break;
+            default:
+                $transferTime = $nowLocal;
+                break;
+        }
+        // Transfer time must be UTC 
+        return self::localToUTCtime($transferTime);
+    }
+    private static function localToUTCtime($local)
+    {
+        $nowLOCAL = strToTime(current_time('mysql'));
+        $tz = date_default_timezone_get();
+        date_default_timezone_set('UTC');
+
+        $nowUTC = time();
+
+        date_default_timezone_set($tz);
+        $diff = $nowUTC - $nowLOCAL;
+        $utc = $local + $diff;
+        return $utc;
+    }
+
+    private static function get_return_address()
+    {
+        $array = array();
+        // Add return address
+        $returnAddress1 = get_option('logistra-robots-return-address-address1', false);
+        $returnPostcode = get_option('logistra-robots-return-address-postcode', false);
+        $returnCity = get_option('logistra-robots-return-address-city', false);
+        $returnCountry = get_option('logistra-robots-return-address-country', false);
+        if ($returnAddress1 && $returnAddress1 !== "") {
+            if ($returnPostcode && $returnPostcode !== "") {
+                if ($returnCity && $returnCity !== "") {
+                    if ($returnCountry && $returnCountry !== "") {
+                        $array = array(
+                            "name"   => apply_filters('logistra_robots_parts_return_address_name', get_bloginfo("name")),
+                            "address1"     =>  esc_html(get_option('logistra-robots-return-address-address1', false)),
+                            "address2" => esc_html(get_option('logistra-robots-return-address-address2', false)),
+                            "postcode"  => esc_html(get_option('logistra-robots-return-address-postcode', false)),
+                            "city" => esc_html(get_option('logistra-robots-return-address-city', false)),
+                            "country"     => esc_html(get_option('logistra-robots-return-address-country', false)),
+                        );
+                    }
+                }
+            }
+        }
+        return $array;
+    }
+
+    private static function get_dimensions($args)
+    {
+        $array = array();
+        if ($args['length'] && $args['height'] && $args['width']) {
+            $array["length"] = $args['length'];
+            $array["height"] = $args['height'];
+            $array["width"] = $args['width'];
+            $array["volume"] = ($args['length'] * $args['height'] * $args['width']) / 1000;
+        }
+        return $array;
+    }
+
+    private static function get_transport_description_from_order($orderId)
+    {
+        $order = wc_get_order($orderId);
+        if (get_option('logistra-robots-consignment-description-product-names') === 'yes') {
+            $all_products = $order->get_items();
+            $name_array = [];
+            foreach ($all_products as $key => $product) {
+                array_push(
+                    $name_array,
+                    $product->get_quantity() . 'x' . $product->get_name() . ','
+                );
+            }
+            $transport_description = join(' ', $name_array);
+        } else {
+            $transport_description = sprintf(
+                __('%s produkter', 'logistra-robots'),
+                count($order->get_items())
+            );
+        }
+        return $transport_description;
+    }
+
+    private static function get_consignee_message_from_order($orderId)
+    {
+        $order = wc_get_order($orderId);
+        return  __('Avsender: ', 'logistra-robots') . esc_html(get_bloginfo("name")) . ',' . __(' Mottaker: ', 'logistra-robots') . esc_html($order->get_formatted_shipping_full_name());;
+    }
+
+    private static function get_weight_for_order($orderId)
+    {
+        $order = wc_get_order($orderId);
+        $weight    = 0;
+        if (sizeof($order->get_items(), false) > 0) {
+            foreach ($order->get_items() as $item) {
+                if ($item['product_id'] > 0) {
+                    $_product = $order->get_product_from_item($item);
+                    if (!is_object($_product)) continue; // skip virtual products
+                    if (!$_product->is_virtual()) {
+                        $product_weight = $_product->get_weight();
+
+                        if ($product_weight) {
+                            $weight += $_product->get_weight() * $item['qty'];
+                        }
+                    }
+                }
+            }
+            $weight_unit = get_option('woocommerce_weight_unit');
+            if ($weight_unit !== "kg") {
+                $weight = wc_get_weight($weight, "kg", $weight_unit);
+            }
+        }
+        if ($weight > 0) $weight = $weight; // todo: implement weight packaging
+        return apply_filters('logistra_robots_set_order_weight', round($weight, 3, PHP_ROUND_HALF_DOWN), $orderId);
+    }
+}

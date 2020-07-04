@@ -23,10 +23,8 @@
 class Logistra_Robots_Backend
 {
     private static $logistra_backend_url_prod = "https://logistra-robots-backend.herokuapp.com";
-    // private static $logistra_backend_url_docker = "https://logistra-robots-backend-test.now.sh"; // Use ngrok if you are running the server on localhost
-    private static $logistra_backend_url_docker = "https://logistra-robots-backend-stage.herokuapp.com"; // Use ngrok if you are running the server on localhost
-    // private static $logistra_backend_url_docker = "http://lrobotsdemo.serverless.social"; // Use ngrok if you are running the server on localhost
-    private static $logistra_backend_url_test = "http://localhost:3000"; // practically never used
+    private static $logistra_backend_url_test = "https://logistra-robots-backend-stage.herokuapp.com"; // Use ngrok if you are running the server on localhost
+    // private static $logistra_backend_url_test = "https://lrobotsdemo.serverless.social"; // practically never used
     private static $endpoint_service_partner = '/cargonizer/service_partners';
     private static $endpoint_consignments = '/cargonizer/consignments';
 
@@ -52,6 +50,11 @@ class Logistra_Robots_Backend
     public static function create_consignments($consignments)
     {
         $body = json_encode($consignments);
+        $logger = new WC_Logger();
+        $context = array('source' => 'logistra-robots-consignment');
+        $logger->info("=== request === ", $context);
+        $logger->info($body, $context);
+
         $response = wp_remote_post(self::logistra_backend_url() . self::$endpoint_consignments, array(
             'headers' => array(
                 'Authorization' => "bearer " . get_option('logistra-robots-token', null),
@@ -63,6 +66,8 @@ class Logistra_Robots_Backend
 
         $repsponseBody = wp_remote_retrieve_body($response);
         $responeObject = json_decode($repsponseBody);
+        $logger->info("=== response === ", $context);
+        $logger->info($repsponseBody, $context);
 
         return $responeObject;
     }
@@ -79,30 +84,25 @@ class Logistra_Robots_Backend
         ];
     }
 
-    private static function is_test()
-    {
-        if (strpos(get_permalink(wc_get_page_id('shop')), "localhost") !== false) {
-            return true;
-        };
-        return false;
-    }
-
-    private static function is_docker()
-    {
-        if (strpos(get_permalink(wc_get_page_id('shop')), "192.168.99.100") !== false || strpos(get_permalink(wc_get_page_id('shop')), "172.18.0.3") !== false || strpos(get_permalink(wc_get_page_id('shop')), "localhost:8000") !== false) {
-            return true;
-        };
-        return false;
-    }
-
     public static function logistra_backend_url()
     {
-        if (self::is_test()) {
+        if (self::use_test_backend()) {
             return self::$logistra_backend_url_test;
         }
-        if (self::is_docker()) {
-            return self::$logistra_backend_url_docker;
-        }
         return self::$logistra_backend_url_prod;
+    }
+
+    public static function use_test_backend()
+    {
+        $test_sites = apply_filters("logistra-robots-test-sites", array("192.168.99.100", "localhost:8000"));
+        $current_site = get_permalink(wc_get_page_id('shop'));
+        $is_test = false;
+        foreach ($test_sites as $site) {
+            if (is_numeric(strpos($current_site, $site))) {
+                $is_test = true;
+                break;
+            }
+        }
+        return  $is_test;
     }
 }

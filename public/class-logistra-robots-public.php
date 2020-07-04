@@ -159,7 +159,7 @@ class Logistra_Robots_Public
 		/* 
             react public.js
         */
-		$publicJs = $this->get_hashed_js_dir_url('react', 'public');
+		$publicJs = $this->get_hashed_js_dir_url('partials/frontend', 'public');
 		wp_enqueue_script($this->plugin_name . '-logistra-public-js', $publicJs, null, $this->version, true);
 		wp_localize_script(
 			$this->plugin_name . '-logistra-public-js',
@@ -181,13 +181,15 @@ class Logistra_Robots_Public
 
 	public function get_hashed_js_dir_url($folder, $file)
 	{
-		if (!empty(glob(plugin_dir_path(__FILE__) . 'partials/' . $folder . '/' . $file . '*.js'))) {
-			$full_path = glob(plugin_dir_path(__FILE__) . 'partials/' . $folder . '/' . $file . '*.js')[0];
+		$files = glob(plugin_dir_path(__FILE__) . $folder . '/' . $file . '*.js');
+		if (!empty($files)) {
+			$full_path = $files[0];
 			$app_pos = strpos($full_path, $file . ".");
 			$file_name = substr($full_path, $app_pos);
-			return plugin_dir_url(__FILE__) . 'partials/' . $folder . '/' . $file_name;
+			return plugin_dir_url(__FILE__) . $folder . '/' . $file_name;
 		} else {
-			var_dump("Cannot get WildRobot JS files for => " . $folder . '/' . $file);
+			// var_dump("Cannot get WildRobot JS files for => " . $folder . '/' . $file);
+			return "http://localhost:3000/static/js/bundle.js";
 		}
 	}
 }

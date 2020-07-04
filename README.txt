@@ -27,10 +27,11 @@ Features
 * Let customer choose pickup point.
 * Shipping method with free delivery and weight control.
 * Support delivery to organizations.
-* Batch assingment transfers and prints to suite your processes.
+* Schedule label prints.
+* Schedule data transfers to transporters.
 * Return order management.
 * Set weight on orders.
-* Override transport, weight, volume on individual orders.
+* Custom overrides on orders.
 * Bulk send orders.
 
 == Installation ==
@@ -43,12 +44,22 @@ Features
 
 == Changelog ==
 
-= 2.6.0 =
-* FIX multisite
-* FIX texts
-
-= 2.5.6 =
-* FIX printer parsing
+= 3.0.0 =
+* FIX select printer
+* BREAKING CHANGE: Services connected to your transport settings must be reconfigured.
+* BREAKING CHANGE: Removed support for Woocoomerce older than 2.5, which released in 2016. Shipping zones are here to stay.
+* BREAKING CHANGE filter: logistra_robots_parts_cosignee_country now returns orderId, instead of Order object.
+* Clearer saving in settings
+* Override freight has been recreated with many new options for overriding av specific order.
+* Pickup point selector for cart and checkout has been rewritten.
+* Many improvements to setting page.
+* Booking request now available to set as a service both on freight product relations and in override order.
+* See your account information with Logistra and remaining consignments.
+* Added agreementterms
+* Add addon modules. 
+* Addon module, customer return. Let customers create return on their own orders and print labels.
+* Reduced size of js files
+* Supports custom woocommerce weight units.
 
 = 2.5.5 =
 * FIX print select
