@@ -44,40 +44,9 @@ Features
 
 == Changelog ==
 
-= 3.0.14 =
-* FIX Parsing of weight integer
-
-= 3.0.13 =
-* FIX Parsing of volume integer
-
-= 3.0.12 =
-* PERFORMANCE cached transportProducts and printers in client for better performance in concurrent components requst.
-
-= 3.0.11 =
-* FIX bug where transport products would not show when having many shipping methods.
-
-= 3.0.10 =
-* FIX standard override packages is now 1.
-* PERFORMANCE Return order module.
-* FEATURE If order has freight method, suggest it when overriding.
-
-= 3.0.9 =
-* ADD Possibility to use a fallback freight product for orders that dont have freight method etc. Turn it on in settings and congigure the fallback option in freightmethod and freightproduct relation. 
-
-= 3.0.8 = 
-* FIX removed console logging
-* ADD Order defaults (and espcially weight) should now propegate to override order settings.
-* ADD If weight order default found, will suggest it override.
-* PERFORMANCE Optimized ajax request affecting freight method configuration.
-
-= 3.0.7 = 
-* Fix escape order input that made some order not sendable.
-
-= 3.0.6 = 
-* Fix error with override and possiblity to override from something without shipping method and service partner.
-
-= 3.0.5 = 
-* Fix error with error message on send order.
+= 3.1.0 =
+* FEATURE - You can now print picklist on label printer. It will include both a picklist and a QRcode. The QRcode can be scanned with a mobile to fullfill the order 
+and thereby create a freight label (Must be configured in settings).
 
 = 3.0.4 =
 * Fix printers cache did not update

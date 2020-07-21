@@ -95,12 +95,12 @@ class Logistra_Robots_Cargonizer
     private static function get_fallback_service_partner()
     {
         return (object) [
-            "customer-number" => esc_html('00098287279'),
-            'number'          => esc_html('0413898'),
-            'name'            => esc_html('Postens Godssenter'),
-            'country'         => esc_html('NO'),
-            'postcode'        => esc_html('0068'),
-            'city'            => esc_html('Oslo'),
+            "customer-number" => \esc_html('00098287279'),
+            'number'          => \esc_html('0413898'),
+            'name'            => \esc_html('Postens Godssenter'),
+            'country'         => \esc_html('NO'),
+            'postcode'        => \esc_html('0068'),
+            'city'            => \esc_html('Oslo'),
         ];
     }
 

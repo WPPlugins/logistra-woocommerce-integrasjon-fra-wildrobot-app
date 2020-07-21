@@ -61,4 +61,107 @@ class Logistra_Robots_Utils
             'messages' => array()
         );
     }
+
+    public static function create_picklist_json($order_id, $consignment = null)
+    {
+        // $nounce = wp_create_nonce("picklist-for-" . $order_id);
+        $url = add_query_arg(array(
+            "order_id" => $order_id
+        ), get_page_link(72));
+        // TODO : Use page id from setting
+        $order = wc_get_order($order_id);
+        $country = !empty($order->get_shipping_country()) ? $order->get_shipping_country() : $order->get_billing_country();
+        $picklist_data = array(
+            "items" => [],
+            "url" => $url,
+            "shop_name" => get_bloginfo("name"),
+            "printer" => null,
+            "order_id" => $order_id,
+            "order_number" => $order->get_order_number(),
+            "name" => !empty($order->get_formatted_shipping_full_name()) ? $order->get_formatted_shipping_full_name() : $order->get_formatted_billing_full_name(),
+            "address" => !empty($order->get_shipping_address_1()) ? $order->get_shipping_address_1() : $order->get_billing_address_1(),
+            "postcode" => !empty($order->get_shipping_postcode()) ? $order->get_shipping_postcode() : $order->get_billing_postcode(),
+            "mobile"   => $order->get_billing_phone(),
+            "email"    => $order->get_billing_email(),
+            "country"  => apply_filters('logistra_robots_parts_cosignee_country', "NO", $order_id, $country),
+            "order_number" => $order->get_order_number(),
+            "showDescription" => get_option("logistra-robots-picklist-show-description") === "yes" ? true : false,
+            "meta" => array(
+                "weight" => null,
+                "transferNow" => null,
+                "transferTime" => null,
+                "printerDefault" => null,
+                "printTime" => null,
+                "freightProduct" => null,
+                "servicePartner" => null,
+                "messageCarrier" => null,
+                "messageConsignee" => null,
+            )
+        );
+        $default_picklist_printer = get_option("logistra-robots-picklist-printer");
+        if (empty($default_picklist_printer)) {
+            if ($consignment == null) {
+                throw new Exception(__('Ingen standard etiketteskriver for plukklister og bruker ikke informasjon fra fraktrelasjon. Gå igjennom instillinger for plukklister. ', 'logistra-robots'));
+            }
+            $default_picklist_printer = $consignment["print"]["printerDefault"];
+            $printers = json_decode(get_option('logistra-robots-printers', []));
+            if (is_array($printers)) {
+                foreach ($printers as $printer) {
+                    if ($printer->id === "9999999") {
+                        $default_picklist_printer = "Manuell printing";
+                    }
+                    if ($printer->id === $default_picklist_printer) {
+                        $default_picklist_printer = $printer->name;
+                    }
+                }
+            }
+        }
+        $picklist_data['printer'] = $default_picklist_printer;
+
+        if ($consignment !== null && get_option("logistra-robots-picklist-freightinfo") === "yes") {
+            $picklist_data['meta']['weight'] = $consignment["consignment"][0]->items[0]["item"]["_attributes"]["weight"];
+
+            $picklist_data['meta']['transferNow'] = $consignment["transfer"]["auto"];
+            $picklist_data['meta']['transferTime'] = $consignment["transfer"]["transferTime"];
+            $picklist_data['meta']['printer'] = $consignment["print"]["printerDefault"];
+            $picklist_data['meta']['printTime'] = $consignment["print"]["printTime"];
+            $picklist_data['meta']['freightProduct'] = $consignment["consignment"][0]->product;
+            if (array_key_exists("service_partner", $consignment["consignment"][0]->parts)) {
+                $picklist_data['meta']['servicePartner'] = $consignment["consignment"][0]->parts["service_partner"]["name"];
+            }
+            if (array_key_exists("carrier", $consignment["consignment"][0]->messages)) {
+                $picklist_data['meta']['messageCarrier'] = $consignment["consignment"][0]->messages["carrier"];
+            }
+            if (array_key_exists("consignee", $consignment["consignment"][0]->messages)) {
+                $picklist_data['meta']['messageConsignee'] = $consignment["consignment"][0]->messages["consignee"];
+            }
+        }
+        if (sizeof($order->get_items(), false) > 0) {
+            foreach ($order->get_items() as $item) {
+                if ($item['product_id'] > 0) {
+                    $_product = $order->get_product_from_item($item);
+                    if (!is_object($_product)) continue; // skip virtual products
+                    if (!$_product->is_virtual()) {
+                        $variations = [];
+                        foreach ($item->get_formatted_meta_data('_', true) as $variationArray) {
+                            array_push($variations, $variationArray);
+                        }
+                        $pick_item = [
+                            "name" => $_product->get_name(),
+                            "short_description" => $_product->get_short_description(),
+                            "sku" => $_product->get_sku(),
+                            "price" => $_product->get_price(),
+                            "stock_status" => $_product->get_stock_status(),
+                            "backorders" => $_product->get_backorders(),
+                            "stock_quantity" => $_product->get_stock_quantity(),
+                            "qty" => $item->get_quantity(),
+                            "variations" => $variations
+                        ];
+                        array_push($picklist_data['items'], $pick_item);
+                    }
+                }
+            }
+        }
+        return $picklist_data;
+    }
 }

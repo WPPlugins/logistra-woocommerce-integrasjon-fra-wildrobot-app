@@ -84,10 +84,13 @@ class Logistra_Robots_Admin
 
         // Adding to admin order list bulk dropdown a custom action 'send_order_transport'
         add_filter('bulk_actions-edit-shop_order', [$this, 'bulk_actions_send_order_transport'], 20, 1);
+        add_filter('bulk_actions-edit-shop_order', [$this, 'bulk_actions_picklist_order'], 20, 1);
         // Action for bulk
         add_filter('handle_bulk_actions-edit-shop_order', [$this, 'bulk_action_send_order_transport'], 10, 3);
+        add_filter('handle_bulk_actions-edit-shop_order', [$this, 'bulk_action_picklist_order'], 10, 3);
         // The results notice from bulk action on orders
         add_action('admin_notices', [$this, 'bulk_action_send_order_transport_admin_notice',]);
+        add_action('admin_notices', [$this, 'bulk_action_picklist_order_admin_notice',]);
 
         // Add email for customer returns
         add_filter('woocommerce_email_classes', [$this, 'add_customer_return_woocommerce_email'], 10);
@@ -128,6 +131,62 @@ class Logistra_Robots_Admin
 
         printf('<div id="message" class="updated fade"><p>' . _n('Sendte %s / %s ordre for transport.', 'Sendte %s / %s ordre for transport. Sjekk Woocommerce -> Status -> Logs -> logistra-robots-bulk-.log for å se årsak.', $count_error + 1, 'orders_sent_transport') . '</p></div>', $count, $count + $count_error);
     }
+
+    public function bulk_action_picklist_order_admin_notice()
+    {
+        if (empty($_REQUEST['picklist_order'])) {
+            return;
+        } // Exit
+        $count = intval($_REQUEST['processed_count']);
+        $count_error = intval($_REQUEST['errors_count']);
+
+        printf('<div id="message" class="updated fade"><p>' . _n('Lagde %s / %s plukklister.', 'Lagde %s / %s plukklister. Sjekk Woocommerce -> Status -> Logs -> logistra-robots-picklist-.log for å se årsak.', $count_error + 1, 'orders_sent_transport') . '</p></div>', $count, $count + $count_error);
+    }
+
+    public function bulk_action_picklist_order($redirect_to, $action, $post_ids)
+    {
+        if ($action !== 'picklist_order') {
+            return $redirect_to;
+        } // Exit
+        $logger = new WC_Logger();
+        $context = ['source' => 'logistra-robots-picklist'];
+        $logger->info('_________Startet bulk plukkliste generering______________', $context);
+        $logger->info(wc_print_r($post_ids, true), $context);
+
+        $processed_ids = [];
+        $error_ids = [];
+
+        foreach ($post_ids as $order_id) {
+            try {
+                require_once plugin_dir_path(dirname(__FILE__)) .
+                    'includes/class-logistra-robots-utils.php';
+                require_once plugin_dir_path(dirname(__FILE__)) .
+                    'includes/class-logistra-robots-consignment.php';
+                require_once plugin_dir_path(dirname(__FILE__)) .
+                    'includes/class-logistra-robots-backend.php';
+                if (empty($order_id)) {
+                    throw new Exception(__('Må ha ordre id for å generere plukkliste.', 'logistra-robots'));
+                }
+                $default_consignment_args = $args = [
+                    "orderId" => $order_id,
+                    "verification" => "no",
+                ];
+                $consignment_data = Logistra_Robots_Consignment::create_consignment_with_shipping_method($default_consignment_args);
+                $picklist_data = Logistra_Robots_Utils::create_picklist_json($order_id, $consignment_data);
+                $picklist_res = Logistra_Robots_Backend::create_picklist($picklist_data);
+            } catch (\Throwable $error) {
+                $logger->error("Feil ordre ID: " . $order_id . ". " . $error->getMessage(), $context);
+                $error_ids[] = $order_id;
+                continue;
+            }
+
+            $logger->info("Opprettet plukkliste for " . $order_id . " med bulk. " . wc_print_r($picklist_res, true), $context);
+            $processed_ids[] = $order_id;
+        }
+
+        return $redirect_to = add_query_arg(['picklist_order' => 1, 'processed_count' => count($processed_ids), 'errors_count' => count($error_ids), 'processed_ids' => implode(',', $processed_ids),], $redirect_to);
+    }
+
 
     public function bulk_action_send_order_transport($redirect_to, $action, $post_ids)
     {
@@ -171,6 +230,14 @@ class Logistra_Robots_Admin
         return $actions;
     }
 
+    public function bulk_actions_picklist_order($actions)
+    {
+        if (get_option("logistra-robots-picklist-active") === "yes") {
+            $actions['picklist_order'] = __('Lag plukkliste ', 'logistra-robots');
+        }
+        return $actions;
+    }
+
     public function send_order($order_id)
     {
         $send_order_on_complete_order = get_option('logistra-robots-setting-send-consignment-on-complete-order', null) === 'yes';
@@ -186,9 +253,9 @@ class Logistra_Robots_Admin
                 $consignmentResponse = Logistra_Robots_Backend::create_consignments($consignment);
                 $handledConsignment = Logistra_Robots_Consignment::handle_consignment_respons($consignmentResponse, ['orderId' => $order_id,]);
                 $logger->info("Sent ordre id " . $order_id . " ved fullføring av ordre. " . wc_print_r($handledConsignment, true), $context);
-            } catch (Exception $error) {
+            } catch (Exception $e) {
                 $logger->error("Feil orderId: " . $order_id . " ved fullføring av ordre. " . $error->getMessage(), $context);
-                echo 'Caught exception: ', $error->getMessage(), "\n";
+                echo 'Caught exception: ', $e->getMessage(), "\n";
             }
         }
     }
@@ -271,7 +338,7 @@ class Logistra_Robots_Admin
         if (get_option("logistra-robots-picklist-active") === "yes") {
             $picked = get_post_meta($order_id, 'logistra-robots-picked', true) == 'yes' ? 'true' : 'false';
 
-            echo "<div class='logistra-robots-picked-order' data-id=" . $order_id . ' data-picked=' . $picked . ' ></div>';
+            echo "<div class='logistra-robots-picklist-order' data-id=" . $order_id . ' data-picked=' . $picked . ' ></div>';
         }
     }
 
@@ -363,7 +430,10 @@ class Logistra_Robots_Admin
             'freeFreightNotice' => get_option('logistra-robots-free-freight-notice', ''),
             'freeFreightAlmostValue' => get_option('logistra-robots-free-freight-almost-value', 0),
             'returnDaysDeadline' => get_option('logistra-robots-setting-customer-return-days-deadline', 14),
-            'fallbackFreightProduct' => get_option('logistra-robots-fallback-freight-product', 'no'),
+            'picklistActive' => get_option('logistra-robots-picklist-active', "no"),
+            'picklistPrinter' => get_option('logistra-robots-picklist-printer', null),
+            'picklistShowDescription' => get_option('logistra-robots-picklist-show-description', 'no'),
+            'picklistPage' => get_option('logistra-robots-picklist-page', null),
         );
 
         /*
