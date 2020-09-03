@@ -6,7 +6,7 @@ Requires at least: 5.1
 Tested up to: 5.4
 Stable tag: 5.3
 WC requires at least: 3.0.0
-WC tested up to: 4.0.1
+WC tested up to: 4.3.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -43,6 +43,59 @@ Features
 1. Start sending orders from Woocommerce to Logistra either from Orders list (rememver to show actions) or from within the edit-order screen.
 
 == Changelog ==
+
+= 3.0.14 =
+* FIX Parsing of weight integer
+
+= 3.0.13 =
+* FIX Parsing of volume integer
+
+= 3.0.12 =
+* PERFORMANCE cached transportProducts and printers in client for better performance in concurrent components requst.
+
+= 3.0.11 =
+* FIX bug where transport products would not show when having many shipping methods.
+
+= 3.0.10 =
+* FIX standard override packages is now 1.
+* PERFORMANCE Return order module.
+* FEATURE If order has freight method, suggest it when overriding.
+
+= 3.0.9 =
+* ADD Possibility to use a fallback freight product for orders that dont have freight method etc. Turn it on in settings and congigure the fallback option in freightmethod and freightproduct relation. 
+
+= 3.0.8 = 
+* FIX removed console logging
+* ADD Order defaults (and espcially weight) should now propegate to override order settings.
+* ADD If weight order default found, will suggest it override.
+* PERFORMANCE Optimized ajax request affecting freight method configuration.
+
+= 3.0.7 = 
+* Fix escape order input that made some order not sendable.
+
+= 3.0.6 = 
+* Fix error with override and possiblity to override from something without shipping method and service partner.
+
+= 3.0.5 = 
+* Fix error with error message on send order.
+
+= 3.0.4 =
+* Fix printers cache did not update
+
+= 3.0.3 =
+* CHANGE filter logistra_robots_parts_cosignee_country now also returns shipping (or billing if shipping does not exist)
+* Removed Phone from consignee so numbers wont turn up twice on labels.
+
+= 3.0.2 =
+* FIX Parsing billing order data properly if shipping data is not present.
+* FIX order number display.
+* FIX logic error for overriding pickuppoint.
+
+= 3.0.1 =
+* FIX removed text in pickup selecter
+* added translation file
+* FIX where users would not be able to update apikey or sender.
+* FIX incorret display of logistra packages.
 
 = 3.0.0 =
 * FIX select printer

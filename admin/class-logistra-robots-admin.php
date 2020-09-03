@@ -186,9 +186,9 @@ class Logistra_Robots_Admin
                 $consignmentResponse = Logistra_Robots_Backend::create_consignments($consignment);
                 $handledConsignment = Logistra_Robots_Consignment::handle_consignment_respons($consignmentResponse, ['orderId' => $order_id,]);
                 $logger->info("Sent ordre id " . $order_id . " ved fullføring av ordre. " . wc_print_r($handledConsignment, true), $context);
-            } catch (Exception $e) {
+            } catch (Exception $error) {
                 $logger->error("Feil orderId: " . $order_id . " ved fullføring av ordre. " . $error->getMessage(), $context);
-                echo 'Caught exception: ', $e->getMessage(), "\n";
+                echo 'Caught exception: ', $error->getMessage(), "\n";
             }
         }
     }
@@ -216,6 +216,13 @@ class Logistra_Robots_Admin
         $sent = get_post_meta($order_id, 'logistra-robots-sent', true) == 'yes' ? 'true' : 'false';
 
         echo "<div id='logistra-robots-send-order-content-box' data-id=" . $order_id . ' data-sent=' . $sent . ' ></div>';
+
+        // Add picklist if active to the order content box
+        if (get_option("logistra-robots-picklist-active") === "yes") {
+            $picked = get_post_meta($order_id, 'logistra-robots-picked', true) == 'yes' ? 'true' : 'false';
+
+            echo "<div id='logistra-robots-picklist-content-box' data-id=" . $order_id . ' data-picked=' . $picked . ' ></div>';
+        }
     }
 
     public function robots_logistra_box_content_return()
@@ -254,12 +261,18 @@ class Logistra_Robots_Admin
 
     function sendOrderAction($order)
     {
-        // We need to attach some data to the DOM element to instantiate the VUE components correctly and wihtout extra backend calls
+        // We need to attach some data to the DOM element to instantiate the REACT components correctly and wihtout extra backend calls
         // To show if order has been sent
         $sent = get_post_meta($order->get_id(), 'logistra-robots-sent', true) == 'yes' ? 'true' : 'false';
         // To distiguish each button /vue instance
         $order_id = $order->get_id();
         echo "<div class='logistra-robots-send-order' data-id=" . $order_id . ' data-sent=' . $sent . ' ></div>';
+
+        if (get_option("logistra-robots-picklist-active") === "yes") {
+            $picked = get_post_meta($order_id, 'logistra-robots-picked', true) == 'yes' ? 'true' : 'false';
+
+            echo "<div class='logistra-robots-picked-order' data-id=" . $order_id . ' data-picked=' . $picked . ' ></div>';
+        }
     }
 
     public function addSettingsTab($settings_tabs)
@@ -350,6 +363,7 @@ class Logistra_Robots_Admin
             'freeFreightNotice' => get_option('logistra-robots-free-freight-notice', ''),
             'freeFreightAlmostValue' => get_option('logistra-robots-free-freight-almost-value', 0),
             'returnDaysDeadline' => get_option('logistra-robots-setting-customer-return-days-deadline', 14),
+            'fallbackFreightProduct' => get_option('logistra-robots-fallback-freight-product', 'no'),
         );
 
         /*

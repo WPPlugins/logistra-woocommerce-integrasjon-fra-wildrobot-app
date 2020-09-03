@@ -1,0 +1,334 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: logistra-robots\n"
+"POT-Creation-Date: 2020-07-08 20:33+0200\n"
+"PO-Revision-Date: 2020-07-08 20:47+0200\n"
+"Last-Translator: \n"
+"Language-Team: Robertosnap\n"
+"Language: nb_NO\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: Poedit 2.3\n"
+"X-Poedit-Basepath: ..\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"X-Poedit-KeywordsList: __;_e;esc_attr_e;_e;ec_html__;esc_html_e;esc_attr__;"
+"esc_attr_e;esc_attr_x\n"
+"X-Poedit-SearchPath-0: .\n"
+"X-Poedit-SearchPathExcluded-0: frontend\n"
+
+#: admin/class-logistra-robots-admin.php:170
+msgid "Send ordre med transport"
+msgstr ""
+
+#: admin/class-logistra-robots-admin.php:203
+msgid "Frakt"
+msgstr ""
+
+#: admin/class-logistra-robots-admin.php:208
+#: public/class-logistra-robots-public.php:98
+#: public/class-logistra-robots-public.php:106
+msgid "Retur"
+msgstr ""
+
+#: admin/class-logistra-robots-admin.php:236
+msgid "Sporing"
+msgstr ""
+
+#: admin/class-logistra-robots-admin.php:252
+#: public/class-logistra-robots-public.php:116
+msgid "Utleveringssted"
+msgstr ""
+
+#: admin/class-logistra-robots-admin.php:268
+msgid "Logistra"
+msgstr ""
+
+#: admin/class-logistra-robots-admin.php:275
+msgid ""
+"You dont have permission to manage options. Please contact site administrator"
+msgstr ""
+
+#: includes/class-logistra-robots-ajax.php:128
+#: includes/class-logistra-robots-ajax.php:141
+#: includes/class-logistra-robots-ajax.php:241
+#: includes/class-logistra-robots-ajax.php:312
+#: includes/class-logistra-robots-ajax.php:324
+#: includes/class-logistra-robots-ajax.php:337
+#: includes/class-logistra-robots-ajax.php:369
+#: includes/class-logistra-robots-ajax.php:397
+#: includes/class-logistra-robots-ajax.php:676
+msgid "Oppdatert."
+msgstr ""
+
+#: includes/class-logistra-robots-ajax.php:347
+msgid "Hentet token."
+msgstr ""
+
+#: includes/class-logistra-robots-ajax.php:383
+msgid "Hentet transport produkter."
+msgstr ""
+
+#: includes/class-logistra-robots-ajax.php:583
+msgid "Hentet printere."
+msgstr ""
+
+#: includes/class-logistra-robots-ajax.php:612
+msgid "Hentet frakt metoder."
+msgstr ""
+
+#: includes/class-logistra-robots-ajax.php:770
+msgid "Oppdaterte moduler."
+msgstr ""
+
+#: includes/class-logistra-robots-ajax.php:796
+msgid ""
+"Trenger å vite hvilket land pakken skal til for å hente utleveringssteder."
+msgstr ""
+
+#: includes/class-logistra-robots-ajax.php:803
+msgid ""
+"Trenger å vite hvilken postkode pakken skal til for å hente "
+"utleveringssteder."
+msgstr ""
+
+#: includes/class-logistra-robots-ajax.php:1267
+msgid "Retur opprettet, sjekk din epost."
+msgstr ""
+
+#: includes/class-logistra-robots-consignment.php:23
+msgid "Ingen kobling til fraktserver."
+msgstr ""
+
+#: includes/class-logistra-robots-consignment.php:39
+msgid "Det oppsto en feil ved sending av denne ordren til Logistra."
+msgstr ""
+
+#: includes/class-logistra-robots-consignment.php:53
+#, php-format
+msgid "Levering %s opprettet med %s"
+msgstr ""
+
+#: includes/class-logistra-robots-consignment.php:55
+#, php-format
+msgid "Levering %s opprettet"
+msgstr ""
+
+#: includes/class-logistra-robots-consignment.php:61
+msgid "Estimert fraktkost:"
+msgstr ""
+
+#: includes/class-logistra-robots-consignment.php:62
+#, php-format
+msgid "Kr. %s eks. mva."
+msgstr ""
+
+#: includes/class-logistra-robots-consignment.php:64
+#, php-format
+msgid "Estimert fraktkost: %s"
+msgstr ""
+
+#: includes/class-logistra-robots-consignment.php:69
+msgid "Sporing:"
+msgstr ""
+
+#: includes/class-logistra-robots-consignment.php:70
+msgid "Klikk for å spore pakken:"
+msgstr ""
+
+#: includes/class-logistra-robots-consignment.php:79
+msgid "Etikett:"
+msgstr ""
+
+#: includes/class-logistra-robots-consignment.php:80
+msgid "Klikk her for å laste ned:"
+msgstr ""
+
+#: includes/class-logistra-robots-consignment.php:88
+msgid "- Denne ordren har tidligere blitt sendt til Logistra Cargonizer."
+msgstr ""
+
+#: includes/class-logistra-robots-consignment.php:100
+msgid "- Ordren ble fullført ved opprettelse av levering."
+msgstr ""
+
+#: includes/class-logistra-robots-consignment.php:798
+#, php-format
+msgid "%s produkter"
+msgstr ""
+
+#: includes/class-logistra-robots-consignment.php:808
+msgid "Avsender: "
+msgstr ""
+
+#: includes/class-logistra-robots-consignment.php:808
+msgid " Mottaker: "
+msgstr ""
+
+#: includes/class-logistra-robots-utils.php:40
+msgid "Ordre må være fullført"
+msgstr ""
+
+#: includes/class-logistra-robots-utils.php:55
+msgid "Over 14 dager siden denne ordren ble fullført."
+msgstr ""
+
+#: includes/class-wc-customer-return-email.php:36
+msgid "Kunde retur epost"
+msgstr ""
+
+#: includes/class-wc-customer-return-email.php:39
+msgid ""
+"Kunde retur epost sendes når kunden selv bestiller det ifra nettbutikken."
+msgstr ""
+
+#: includes/class-wc-customer-return-email.php:42
+msgid "Retur informasjon"
+msgstr ""
+
+#: includes/class-wc-customer-return-email.php:43
+msgid "Din retur informasjon"
+msgstr ""
+
+#: includes/logistra-robots-shipping-method.php:31
+msgid "Vekt og gratisgrense (Logistra Wildrobot)"
+msgstr ""
+
+#: includes/logistra-robots-shipping-method.php:32
+msgid "Lag fraktmetoder med parametre for vekt og gratis frakt."
+msgstr ""
+
+#: includes/logistra-robots-shipping-method.php:126
+#, php-format
+msgid "Du har nå gratis frakt på %s"
+msgstr ""
+
+#: includes/logistra-robots-shipping-method.php:130
+msgid "(Gratis)"
+msgstr ""
+
+#: includes/logistra-robots-shipping-method.php:134
+#, php-format
+msgid "%s kr fra fraktfri levering. <a href=\"%s\">Fortsett å handle</a>"
+msgstr ""
+
+#: includes/logistra-robots-shipping-method.php:179
+msgid "Title"
+msgstr ""
+
+#: includes/logistra-robots-shipping-method.php:181
+msgid "Navnet på fraktmetoden som kunden ser i kassen."
+msgstr ""
+
+#: includes/logistra-robots-shipping-method.php:182
+msgid "Vekt og gratisgrense fraktmetode (endre tittel) "
+msgstr ""
+
+#: includes/logistra-robots-shipping-method.php:191
+msgid "MVA"
+msgstr ""
+
+#: includes/logistra-robots-shipping-method.php:196
+msgid "Avgift"
+msgstr ""
+
+#: includes/logistra-robots-shipping-method.php:201
+msgid "Kostnad"
+msgstr ""
+
+#: includes/logistra-robots-shipping-method.php:209
+msgid "Vekt styrt"
+msgstr ""
+
+#: includes/logistra-robots-shipping-method.php:214
+msgid "Skal frakmetoden styres av vekt på ordren?"
+msgstr ""
+
+#: includes/logistra-robots-shipping-method.php:222
+msgid "Fra vekt"
+msgstr ""
+
+#: includes/logistra-robots-shipping-method.php:230
+msgid "Til vekt"
+msgstr ""
+
+#: includes/logistra-robots-shipping-method.php:238
+msgid "Gratis frakt terskel"
+msgstr ""
+
+#: includes/logistra-robots-shipping-method.php:243
+msgid "Skal kosten på frakten gå til 0 ved gitt ordre verdi?"
+msgstr ""
+
+#: includes/logistra-robots-shipping-method.php:244
+msgid ""
+"Inkludert MVA dersom du har valgt avgift på frakt. Eksludert MVA dersom du "
+"har ikke-avgift."
+msgstr ""
+
+#: includes/logistra-robots-shipping-method.php:251
+msgid "Gratis frakt terskel verdi på ordre"
+msgstr ""
+
+#: includes/logistra-robots-shipping-method.php:259
+msgid "Skjul for kostbare ordre?"
+msgstr ""
+
+#: includes/logistra-robots-shipping-method.php:264
+msgid ""
+"Skjuler frakmetoden dersom verdien av ordren overstiger. Angi verdi i neste "
+"felt."
+msgstr ""
+
+#: includes/logistra-robots-shipping-method.php:265
+msgid ""
+"Noen transportprodukter som f eks \"Pakke i postkassen\", \"Pose på døren"
+"\",  \"Mypack Home Small\" eller \"helthjem\" er ikke beregenet for kostbare "
+"forsendelser. Med denne instillingen kan du skjule fraktmetoden for ordre "
+"over hvis verdi."
+msgstr ""
+
+#: includes/logistra-robots-shipping-method.php:272
+msgid "Kostbar ordre verdi terksel"
+msgstr ""
+
+#: logistra-robots.php:90
+msgid "Du må aktivere Woocommerce for å bruke Logistra integrasjonen."
+msgstr ""
+
+#: logistra-robots.php:104
+msgid "Du må konfigurere Transport integrasjonen (Logistra WildRobot). "
+msgstr ""
+
+#: logistra-robots.php:106 logistra-robots.php:115
+msgid "Trykk her. "
+msgstr ""
+
+#: logistra-robots.php:113
+msgid "Du må velge avsender for dine transporter (Logistra WildRobot)."
+msgstr ""
+
+#: public/class-logistra-robots-public.php:174
+msgid "Velg nærmeste for meg"
+msgstr ""
+
+#: templates/emails/customer-return-wildrobot.php:16
+#, php-format
+msgid "Du har bestilt retur på ordre #%d."
+msgstr ""
+
+#: templates/emails/customer-return-wildrobot.php:17
+#, php-format
+msgid "Fraktmetode: <b>%s </b>."
+msgstr ""
+
+#: templates/emails/customer-return-wildrobot.php:18
+msgid "Returettiketten vil du motta i egen epost fra noreply@cargonizer.no"
+msgstr ""
+
+#: templates/emails/customer-return-wildrobot.php:60
+#, php-format
+msgid ""
+"Sporing: <a href=\"%s\" target=\"_blank\">Klikk her</a> (ikke tilgjengelig "
+"før pakken er innlevert og registrert av transportør)."
+msgstr ""
