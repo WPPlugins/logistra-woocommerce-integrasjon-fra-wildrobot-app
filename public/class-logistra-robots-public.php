@@ -67,29 +67,7 @@ class Logistra_Robots_Public
 
 		// Return page
 		add_shortcode('wildrobot-return-order', array($this, 'add_return_order_app'));
-		// add_shortcode('wildrobot-picklist', array($this, 'add_picklist_complete_order'));
-		add_filter('the_content', array($this, 'add_picklist_to_page'));
 	}
-
-	public function add_picklist_to_page($content = null)
-	{
-		$page_id = get_the_ID();
-		if (is_page() && (get_option("logistra-robots-picklist-active") === "yes")  && !empty($page_id)) {
-			if ($page_id == get_option('logistra-robots-picklist-page', null)) {
-				$content = '<div id="wildrobot-complete-picklist-order">Laster plukkliste ordre fullføring...</div>';
-			}
-		}
-		return $content;
-	}
-
-	// public function add_picklist_complete_order($atts, $content = null)
-	// {
-	// 	$a = shortcode_atts(array(
-	// 		'url'		=> '#',
-	// 	), $atts);
-	// 	$content = '<div id="wildrobot-complete-picked-order">Laster plukkliste ordre fullføring...</div>';
-	// 	return $content;
-	// }
 
 	public function add_return_order_app($atts, $content = null)
 	{

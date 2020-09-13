@@ -97,10 +97,10 @@ class Ajax
             'logistra_check_order_for_return' => true,
             'logistra_get_service_partners' => true,
             'logistra_create_customer_return_order' => true,
-            'logistra_print_picklist' => false,
-            'logistra_complete_picked_order' => true,
-            'logistra_update_picklist_settings' => false,
-            'logistra_get_pages' => false,
+            'logistra_update_shipping_method_relation_return_label' => false,
+            'logistra_get_return_label_settings' => false,
+            'logistra_get_user_printer' => false,
+            'logistra_set_user_printer' => false,
         ];
         foreach ($ajax_events as $ajax_event => $nopriv) {
             add_action('wp_ajax_woocommerce_' . $ajax_event, [
@@ -120,71 +120,6 @@ class Ajax
 
     /* BACKEND METHODS */
 
-    public static function logistra_get_pages()
-    {
-        self::check_security();
-
-        $pages = get_pages();
-        wp_send_json_success([
-            'error' => false,
-            'messages' => [__('Fant data.', 'logistra-robots')],
-            'pages' => $pages
-        ]);
-    }
-
-    public static function logistra_print_picklist()
-    {
-        self::check_security();
-        try {
-            $orderId = self::check_field('orderId');
-
-            require_once plugin_dir_path(dirname(__FILE__)) .
-                'includes/class-logistra-robots-utils.php';
-            require_once plugin_dir_path(dirname(__FILE__)) .
-                'includes/class-logistra-robots-consignment.php';
-            require_once plugin_dir_path(dirname(__FILE__)) .
-                'includes/class-logistra-robots-backend.php';
-            if (empty($orderId)) {
-                throw new Exception(__('Må ha ordre id for å generere plukkliste.', 'logistra-robots'));
-            }
-            $default_consignment_args = $args = [
-                "orderId" => $orderId,
-                "verification" => "no",
-            ];
-            $consignment_data = Logistra_Robots_Consignment::create_consignment_with_shipping_method($default_consignment_args);
-            $picklist_data = Logistra_Robots_Utils::create_picklist_json($orderId, $consignment_data);
-            $picklist_res = Logistra_Robots_Backend::create_picklist($picklist_data);
-            wp_send_json_success([
-                'error' => false,
-                'messages' => [__('Oppdatert.', 'logistra-robots')],
-                'picklist_data' => $picklist_data,
-                'picklist_res' => $picklist_res
-            ]);
-        } catch (\Throwable $error) {
-            wp_send_json_success([
-                'error' => true,
-                'messages' => [$error->getMessage()],
-            ]);
-        }
-    }
-    public static function logistra_update_picklist_settings()
-    {
-        self::check_security();
-        $picklistActive = self::check_field('picklistActive');
-        $picklistPrinter = self::check_field('picklistPrinter');
-        $picklistShowDescription = self::check_field('picklistShowDescription');
-        $picklistPage = self::check_field('picklistPage');
-
-        update_option('logistra-robots-picklist-active', $picklistActive);
-        update_option('logistra-robots-picklist-printer', $picklistPrinter);
-        update_option('logistra-robots-picklist-show-description', $picklistShowDescription);
-        update_option('logistra-robots-picklist-page', $picklistPage);
-
-        wp_send_json_success([
-            'error' => false,
-            'messages' => [__('Oppdatert.', 'logistra-robots')],
-        ]);
-    }
     public static function logistra_update_wildrobot_username()
     {
         self::check_security();
@@ -331,6 +266,7 @@ class Ajax
         $freightTrackUrlEmail = self::check_field('freightTrackUrlEmail');
         $freeFreightAlmostValue = self::check_field('freeFreightAlmostValue');
         $freeFreightNotice = self::check_field('freeFreightNotice');
+        $fallbackFreightProduct = self::check_field('fallbackFreightProduct');
 
         update_option('logistra-robots-setting-complete-order', $completeOrder);
         update_option(
@@ -374,6 +310,10 @@ class Ajax
         update_option(
             'logistra-robots-free-freight-almost-value',
             $freeFreightAlmostValue
+        );
+        update_option(
+            'logistra-robots-fallback-freight-product',
+            $fallbackFreightProduct
         );
 
         wp_send_json_success([
@@ -442,10 +382,16 @@ class Ajax
     public static function logistra_get_transport_products()
     {
         self::check_security();
-        $tp = get_option(
-            'logistra-robots-transport-agreements',
-            wp_json_encode(new stdClass())
-        );
+        $transient = get_transient('logistra-robots-transport-agreements');
+        if ($transient) {
+            $tp = $transient;
+        } else {
+            $tp = get_option(
+                'logistra-robots-transport-agreements',
+                wp_json_encode(new stdClass())
+            );
+            set_transient('logistra-robots-transport-agreements', $tp, 30 * DAY_IN_SECONDS);
+        }
 
         wp_send_json_success([
             'error' => false,
@@ -460,6 +406,7 @@ class Ajax
         $freightProducts = self::check_textarea('freightProducts');
 
         update_option('logistra-robots-transport-agreements', $freightProducts);
+        set_transient('logistra-robots-transport-agreements', $freightProducts, 30 * DAY_IN_SECONDS);
 
         wp_send_json_success([
             'error' => false,
@@ -534,9 +481,35 @@ class Ajax
 
         try {
             if ($useShippingMethod === "yes" && $orderId !== null) {
-                $consignment = Logistra_Robots_Consignment::create_consignment_with_shipping_method($args);
+                $output = Logistra_Robots_Consignment::create_consignment_with_shipping_method($args);
+                $consignment = Logistra_Robots_Consignment::create_json_consignment($output);
             } else {
-                $consignment = Logistra_Robots_Consignment::create_consignment($args);
+                $output = Logistra_Robots_Consignment::create_consignment($args);
+                $consignment = Logistra_Robots_Consignment::create_json_consignment($output);
+            }
+
+            // If return label, create it.
+            if (array_key_exists('returnLabel', $output)) {
+                $output['returnLabel']['weight'] = intval($output['returnLabel']['weight']) > 0 ? $output['returnLabel']['weight'] : $output['weight'];
+                $output['returnLabel']['printerDefault'] = empty($output['returnLabel']['printerDefault']) ? $output['printerDefault'] : $output['returnLabel']['printerDefault'];
+                if (empty($output['returnLabel']['transportProductIdentifier'])) {
+                    throw new Exception("Automatisk retur etikette satt på fraktmetoden. Men fant ikke transportprodukt.");
+                }
+                if (empty($output['returnLabel']['transportAgreementId'])) {
+                    throw new Exception("Automatisk retur etikette satt på fraktmetoden. Men fant ikke transport avtale.");
+                }
+                if (empty($output['returnAddress'])) {
+                    throw new Exception("Du må oppdatere retur addresse under Woocommerce - Instillinger -> Logistra - API NØKKEL OG AVSENDER");
+                }
+                $return_output = wp_parse_args($output['returnLabel'], $output);
+                $return_consignment = Logistra_Robots_Consignment::create_json_consignment($return_output);
+                $return_consignment_response = Logistra_Robots_Backend::create_consignments($return_consignment);
+                $return_handle_consignment = Logistra_Robots_Consignment::handle_consignment_respons($return_consignment_response, [
+                    'orderId' => $orderId,
+                    "logSentBefore" => false,
+                    "completeOrder" => false,
+                    "title" => "Automatisk retur etikette"
+                ]);
             }
 
             $consignmentResponse = Logistra_Robots_Backend::create_consignments($consignment);
@@ -639,18 +612,45 @@ class Ajax
     public static function logistra_get_printers()
     {
         self::check_security();
+        $transient = get_transient('logistra-robots-printers');
+        if ($transient) {
+            $printers = $transient;
+        } else {
+            require_once plugin_dir_path(dirname(__FILE__)) .
+                'includes/class-logistra-robots-cargonizer.php';
 
-        require_once plugin_dir_path(dirname(__FILE__)) .
-            'includes/class-logistra-robots-cargonizer.php';
+            $logistra_cargonizer = new Logistra_Robots_Cargonizer();
 
-        $logistra_cargonizer = new Logistra_Robots_Cargonizer();
-
-        $printers = $logistra_cargonizer->get_printers();
+            $printers = $logistra_cargonizer->get_printers();
+            set_transient('logistra-robots-printers', $printers,  2 * MINUTE_IN_SECONDS);
+        }
 
         wp_send_json_success([
             'error' => false,
             'messages' => [__('Hentet printere.', 'logistra-robots')],
             'printers' => $printers,
+        ]);
+    }
+    public static function logistra_get_user_printer()
+    {
+        self::check_security();
+        $user_id = wp_get_current_user()->get_site_id();
+        $user_printer = get_option("logistra-robots-user-printer-" . $user_id, null);
+        wp_send_json_success([
+            'error' => false,
+            'messages' => [__('Hentet bruker printer.', 'logistra-robots')],
+            'userPrinter' => $user_printer
+        ]);
+    }
+    public static function logistra_set_user_printer()
+    {
+        self::check_security();
+        $printer = self::check_field('printer');
+        $user = wp_get_current_user();
+        update_option("logistra-robots-user-printer-" . $user->data->ID, $printer);
+        wp_send_json_success([
+            'error' => false,
+            'messages' => [__('Oppdatert bruker printer.', 'logistra-robots')],
         ]);
     }
     public static function logistra_get_shipping_methods_all()
@@ -676,13 +676,42 @@ class Ajax
                 }
             }
         }
+        // fallbackFreightProduct special case
+        if (get_option('logistra-robots-fallback-freight-product', 'no') === "yes") {
+            $zone_name = "Alle";
+            $title = "Tilbakefallende Leveranse";
+            $id = "fallbackFreightProduct";
+            $instance_id = "0";
+            $shippingMethodDTO = array_merge(
+                $shippingMethodDTO,
+                Logistra_Robots_Options::get_shipping_method_data_without_shipping_method(
+                    $zone_name,
+                    $title,
+                    $id,
+                    $instance_id
+                )
+            );
+        }
         wp_send_json_success([
             'error' => false,
             'messages' => [__('Hentet frakt metoder.', 'logistra-robots')],
             'shippingMethods' => $shippingMethodDTO,
         ]);
     }
+    public static function logistra_get_return_label_settings()
+    {
+        self::check_security();
+        $shippingMethodId = self::check_field('shippingMethod');
+        require_once plugin_dir_path(dirname(__FILE__)) .
+            'includes/class-logistra-robots-options.php';
 
+        $return_label_settings = Logistra_Robots_Options::get_shipping_method_returl_label($shippingMethodId);
+        wp_send_json_success([
+            'error' => false,
+            'messages' => [__('Hentet retur etikette instillinger.', 'logistra-robots')],
+            'returnLabelSettings' => $return_label_settings,
+        ]);
+    }
     public static function logistra_update_shipping_method_relation()
     {
         self::check_security();
@@ -697,6 +726,9 @@ class Ajax
         $printer = self::check_field('printer');
         $printTime = self::check_field('printTime');
         $transferTime = self::check_field('transferTime');
+        $returnLabel = self::check_field('returnLabel');
+
+        $error = false;
 
         update_option(
             'logistra-robots-shipping-relation-identifier' . $shippingMethodId,
@@ -730,20 +762,93 @@ class Ajax
                 $shippingMethodId,
             $transferTime
         );
+        update_option(
+            'logistra-robots-shipping-relation-return-label-' .
+                $shippingMethodId,
+            $returnLabel
+        );
+
 
         require_once plugin_dir_path(dirname(__FILE__)) .
             'includes/class-logistra-robots-options.php';
-        $shipping_method_and_zone = Logistra_Robots_Options::get_shipping_method_and_zone(
-            $shippingMethodId
-        );
-        $shipping_method_data = Logistra_Robots_Options::get_shipping_method_data(
-            $shipping_method_and_zone['shipping_method'],
-            $shipping_method_and_zone['zone_name']
-        );
+
+        // fallbackFreightProduct special case
+        if (strpos($shippingMethodId, "fallbackFreightProduct") !== false) {
+            $shipping_method_strings = explode(':', $shippingMethodId);
+            $zone_name = "Alle";
+            $title = "Tilbakefallende Leveranse";
+            $id = $shipping_method_strings[0];
+            $instance_id = $shipping_method_strings[1];
+            $shipping_method_data = Logistra_Robots_Options::get_shipping_method_data_without_shipping_method(
+                $zone_name,
+                $title,
+                $id,
+                $instance_id
+            );
+        } else {
+            $shipping_method_and_zone = Logistra_Robots_Options::get_shipping_method_and_zone(
+                $shippingMethodId
+            );
+            $shipping_method_data = Logistra_Robots_Options::get_shipping_method_data(
+                $shipping_method_and_zone['shipping_method'],
+                $shipping_method_and_zone['zone_name']
+            );
+        }
+
+
+        if ($error) {
+            wp_send_json_success([
+                'error' => true,
+                'messages' => [__('Feil ved oppdatering av frakt relasjon.', 'logistra-robots')],
+                'shipping_methods' => $shipping_method_data,
+            ]);
+        }
         wp_send_json_success([
             'error' => false,
             'messages' => [__('Oppdatert.', 'logistra-robots')],
             'shipping_methods' => $shipping_method_data,
+        ]);
+    }
+    public static function logistra_update_shipping_method_relation_return_label()
+    {
+        self::check_security();
+
+        $shippingMethodId = self::check_field('shippingMethod');
+        $weight = self::check_field('weight');
+        $transportProductIdentifier = self::check_field('transportProductIdentifier');
+        $transportAgreementId = self::check_field('transportAgreementId');
+        $services = self::check_array('services');
+        $printerDefault = self::check_field('printerDefault');
+
+        update_option(
+            'logistra-robots-shipping-relation-return-label-weight-' .
+                $shippingMethodId,
+            $weight
+        );
+        update_option(
+            'logistra-robots-shipping-relation-return-label-transport-product-' .
+                $shippingMethodId,
+            $transportProductIdentifier
+        );
+        update_option(
+            'logistra-robots-shipping-relation-return-label-transport-agreement-' .
+                $shippingMethodId,
+            $transportAgreementId
+        );
+        update_option(
+            'logistra-robots-shipping-relation-return-label-services-' .
+                $shippingMethodId,
+            $services
+        );
+        update_option(
+            'logistra-robots-shipping-relation-return-label-printer-default-' .
+                $shippingMethodId,
+            $printerDefault
+        );
+
+        wp_send_json_success([
+            'error' => false,
+            'messages' => [__('Oppdatert retur etikette.', 'logistra-robots')]
         ]);
     }
 
@@ -884,7 +989,7 @@ class Ajax
 
         require_once plugin_dir_path(dirname(__FILE__)) .
             'includes/class-logistra-robots-options.php';
-        if ($freightProductId === null) {
+        if ($freightProductId === null && $shippingMethodId !== null) {
             $transient_shipping_method_name =
                 'logistra-robots-service-partner-response-' .
                 $country .
@@ -903,7 +1008,7 @@ class Ajax
             }
             $shippingMethodOptions = Logistra_Robots_Options::get_shipping_method_options($shippingMethodId);
             $freightProductId = $shippingMethodOptions['productIdentifier'];
-        } else {
+        } else if ($freightProductId !== null && $shippingMethodId === null) {
             $transient_freight_product_name =
                 'logistra-robots-service-partner-response-' .
                 $country .
@@ -920,6 +1025,12 @@ class Ajax
                     'status' => "READY",
                 ]);
             }
+        } else {
+            wp_send_json_success([
+                'error' => true,
+                'messages' => ["Trenger frakt metode eller transport produkt"],
+                'status' => "ERROR",
+            ]);
         }
         $transportAgreement = Logistra_Robots_Options::get_transport_agreement_for_shipping_method($freightProductId);
 
@@ -1338,39 +1449,6 @@ class Ajax
         ]);
     }
 
-    public static function logistra_complete_picked_order()
-    {
-        self::check_security();
-        $orderId = self::check_field('orderId');
-        try {
-            if (get_option("logistra-robots-picklist-active") !== "yes") {
-                throw new Exception(__("Plukkliste ikke aktivert", 'logistra-robots'));
-            }
-            $user = wp_get_current_user();
-            if (count($user->roles) === 0) {
-                throw new Exception(__("Din bruker har ingen rolle i denne butikken.", "logistra-robots"));
-            }
-            $order = wc_get_order($orderId);
-            $orderNoteText = "";
-            if (!wc_is_order_status('wc-completed')) {
-                throw new Exception("Kunne ikke sette ordre til fullført.");
-            }
-            $order->update_status('completed');
-            $orderNoteText .= __('- Ordren ble fullført ved skanning av plukkliste av bruker ' . $user->locale_get_display_name(), 'logistra-robots') . '</br>';
-            $order->add_order_note($orderNoteText);
-            $create_label = get_option('logistra-robots-setting-send-consignment-on-complete-order', null) === 'yes';
-            $response_text = $create_label ? __("Ordre fullført, vil opprette frakt.", 'logistra-robots') : __("Ordre fullført.", "logistra-robots");
-            wp_send_json_success([
-                'error' => false,
-                'messages' => [$response_text],
-            ]);
-        } catch (\Throwable $th) {
-            wp_send_json_success([
-                'error' => true,
-                'messages' => [__('Plukkliste funksjonalitet er ikke aktivert.', 'logistra-robots')],
-            ]);
-        }
-    }
     /* PRIVATE METHODS */
 
     private static function check_security()
