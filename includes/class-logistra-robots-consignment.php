@@ -151,6 +151,10 @@ class Logistra_Robots_Consignment
                 'includes/class-logistra-robots-options.php';
             $shipping_method_options = Logistra_Robots_Options::get_shipping_method_options($args['shippingMethod']);
 
+            if (($shipping_method_options["productIdentifier"] === null || $shipping_method_options["transportAgreementId"]) && get_option('logistra-robots-fallback-freight-product', 'no') === "yes") {
+                $shipping_method_options = Logistra_Robots_Options::get_shipping_method_options("fallbackFreightProduct:0");
+            }
+
             if ($shipping_method_options['returnLabel'] === "yes") {
                 $return_label_settings = Logistra_Robots_Options::get_shipping_method_returl_label($args['shippingMethod']);
                 $output['returnLabel'] = $return_label_settings;
@@ -292,7 +296,7 @@ class Logistra_Robots_Consignment
                 $args['orderId']
             );
         } else {
-            throw new Exception('Fant ikke vekt. Du kan sette en statisk fast vekt i Woocommerce -> Logistra -> Instillinger');
+            throw new Exception('Fant ikke vekt. Du kan sette en statisk fast vekt i Woocommerce -> Logistra -> Innstillinger');
         }
 
         /* transportAgreementId */
@@ -352,17 +356,28 @@ class Logistra_Robots_Consignment
         }
 
         /* printerDefault */
-        if ($args['printerDefault'] !== null) {
-            $output['printerDefault'] = $args['printerDefault'];
-        } else if (!array_key_exists("printerDefault", $output)) {
+        /* 
+        1. Overkjørings printer
+        2. Bruker printer
+        3. Fraktmetoden printer blir så valgt
+        4. Deretter går den på default printer */
+        /* printerDefault */
+
+        // 3
+        if (!array_key_exists("printerDefault", $output) || $output["printerDefault"] === null) {
             $output['printerDefault'] = get_option('logistra-robots-printer-default', null);
         }
-        // Printer designated to the user should override anything.
+        // 2
         $user_id = wp_get_current_user()->get_site_id();
         $user_printer = get_option("logistra-robots-user-printer-" . $user_id, null);
         if ($user_printer !== null && !empty($user_printer)) {
             $output['printerDefault'] = $user_printer;
         }
+        // 1
+        if ($args['printerDefault'] !== null) {
+            $output['printerDefault'] = $args['printerDefault'];
+        }
+
 
         /* printerInterval */
         if ($args['printerInterval'] !== null && $args['printTime'] !== null) {
@@ -483,7 +498,7 @@ class Logistra_Robots_Consignment
         // Verfication
         if ($args['verification'] === "yes") {
             if (empty($args['printerDefault'])) {
-                throw new Exception('Fant ingen printer definert for oppdraget. Standard printer kan defineres i Woocommerce -> Instillinger -> Logistra');
+                throw new Exception('Fant ingen printer definert for oppdraget. Standard printer kan defineres i Woocommerce -> Innstillinger -> Logistra');
             }
             if (empty($args['transportAgreementId'])) {
                 throw new Exception('Fant ingen transport avtale id');
@@ -640,9 +655,6 @@ class Logistra_Robots_Consignment
         foreach ($shipping_methods as $shipping_method) {
             $args['shippingMethod'] = $shipping_method;
             break; // TODO - Handle multiple shipping methods
-        }
-        if (empty($args['shippingMethod']) && get_option('logistra-robots-fallback-freight-product', 'no') === "yes") {
-            $args['shippingMethod'] = "fallbackFreightProduct:0";
         }
         return self::create_consignment($args);
     }

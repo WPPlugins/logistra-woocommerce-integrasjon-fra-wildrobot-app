@@ -194,7 +194,7 @@ class Ajax
 
         wp_send_json_success([
             'error' => false,
-            'messages' => 'Fraktinstillinger oppdatert.',
+            'messages' => 'Fraktinnstillinger oppdatert.',
         ]);
     }
 
@@ -493,13 +493,13 @@ class Ajax
                 $output['returnLabel']['weight'] = intval($output['returnLabel']['weight']) > 0 ? $output['returnLabel']['weight'] : $output['weight'];
                 $output['returnLabel']['printerDefault'] = empty($output['returnLabel']['printerDefault']) ? $output['printerDefault'] : $output['returnLabel']['printerDefault'];
                 if (empty($output['returnLabel']['transportProductIdentifier'])) {
-                    throw new Exception("Automatisk retur etikette satt på fraktmetoden. Men fant ikke transportprodukt.");
+                    throw new Exception("Automatisk retur etikett satt på fraktmetoden. Men fant ikke transportprodukt.");
                 }
                 if (empty($output['returnLabel']['transportAgreementId'])) {
-                    throw new Exception("Automatisk retur etikette satt på fraktmetoden. Men fant ikke transport avtale.");
+                    throw new Exception("Automatisk retur etikett satt på fraktmetoden. Men fant ikke transport avtale.");
                 }
                 if (empty($output['returnAddress'])) {
-                    throw new Exception("Du må oppdatere retur addresse under Woocommerce - Instillinger -> Logistra - API NØKKEL OG AVSENDER");
+                    throw new Exception("Du må oppdatere retur addresse under Woocommerce - Innstillinger -> Logistra - API NØKKEL OG AVSENDER");
                 }
                 $return_output = wp_parse_args($output['returnLabel'], $output);
                 $return_consignment = Logistra_Robots_Consignment::create_json_consignment($return_output);
@@ -508,7 +508,7 @@ class Ajax
                     'orderId' => $orderId,
                     "logSentBefore" => false,
                     "completeOrder" => false,
-                    "title" => "Automatisk retur etikette"
+                    "title" => "Automatisk retur etikett"
                 ]);
             }
 
@@ -593,9 +593,11 @@ class Ajax
             'includes/class-logistra-robots-consignment.php';
         try {
             if ($useShippingMethod === "yes" && $orderId !== null) {
-                $consignment = Logistra_Robots_Consignment::create_consignment_with_shipping_method($args);
+                $output = Logistra_Robots_Consignment::create_consignment_with_shipping_method($args);
+                $consignment = Logistra_Robots_Consignment::create_json_consignment($output);
             } else {
-                $consignment = Logistra_Robots_Consignment::create_consignment($args);
+                $output = Logistra_Robots_Consignment::create_consignment($args);
+                $consignment = Logistra_Robots_Consignment::create_json_consignment($output);
             }
         } catch (\Throwable $error) {
             wp_send_json_success([
@@ -708,7 +710,7 @@ class Ajax
         $return_label_settings = Logistra_Robots_Options::get_shipping_method_returl_label($shippingMethodId);
         wp_send_json_success([
             'error' => false,
-            'messages' => [__('Hentet retur etikette instillinger.', 'logistra-robots')],
+            'messages' => [__('Hentet retur etikett innstillinger.', 'logistra-robots')],
             'returnLabelSettings' => $return_label_settings,
         ]);
     }
@@ -848,7 +850,7 @@ class Ajax
 
         wp_send_json_success([
             'error' => false,
-            'messages' => [__('Oppdatert retur etikette.', 'logistra-robots')]
+            'messages' => [__('Oppdatert retur etikett.', 'logistra-robots')]
         ]);
     }
 
@@ -927,7 +929,7 @@ class Ajax
 
         wp_send_json_success([
             'error' => false,
-            'messages' => ['Oppdatert kunde retur instillinger'],
+            'messages' => ['Oppdatert kunde retur innstillinger'],
         ]);
     }
 

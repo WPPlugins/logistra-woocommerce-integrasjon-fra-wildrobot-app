@@ -93,6 +93,9 @@ class Logistra_Robots_Admin
         add_filter('woocommerce_email_classes', [$this, 'add_customer_return_woocommerce_email'], 10);
         // trigger the email, we MUST initaite the WC()->mailer() class first
         add_action('trigger_customer_return_woocommerce_email', [$this, 'trigger_customer_return_woocommerce_email'], 11);
+
+        // Custom hook to send orders
+        add_action("logistra-robots-send-order", [$this, 'send_order', 10, 1]);
     }
 
     public function add_customer_return_woocommerce_email($email_classes)
@@ -155,13 +158,13 @@ class Logistra_Robots_Admin
                     $output['returnLabel']['weight'] = intval($output['returnLabel']['weight']) > 0 ? $output['returnLabel']['weight'] : $output['weight'];
                     $output['returnLabel']['printerDefault'] = empty($output['returnLabel']['printerDefault']) ? $output['printerDefault'] : $output['returnLabel']['printerDefault'];
                     if (empty($output['returnLabel']['transportProductIdentifier'])) {
-                        throw new Exception("Automatisk retur etikette satt på fraktmetoden. Men fant ikke transportprodukt.");
+                        throw new Exception("Automatisk retur etikett satt på fraktmetoden. Men fant ikke transportprodukt.");
                     }
                     if (empty($output['returnLabel']['transportAgreementId'])) {
-                        throw new Exception("Automatisk retur etikette satt på fraktmetoden. Men fant ikke transport avtale.");
+                        throw new Exception("Automatisk retur etikett satt på fraktmetoden. Men fant ikke transport avtale.");
                     }
                     if (empty($output['returnAddress'])) {
-                        throw new Exception("Du må oppdatere retur addresse under Woocommerce - Instillinger -> Logistra - API NØKKEL OG AVSENDER");
+                        throw new Exception("Du må oppdatere retur addresse under Woocommerce - Innstillinger -> Logistra - API NØKKEL OG AVSENDER");
                     }
                     $return_output = wp_parse_args($output['returnLabel'], $output);
                     $return_consignment = Logistra_Robots_Consignment::create_json_consignment($return_output);
@@ -170,7 +173,7 @@ class Logistra_Robots_Admin
                         'orderId' => $orderId,
                         "logSentBefore" => false,
                         "completeOrder" => false,
-                        "title" => "Automatisk retur etikette"
+                        "title" => "Automatisk retur etikett"
                     ]);
                 }
                 $consignment = Logistra_Robots_Consignment::create_json_consignment($output);
@@ -212,22 +215,22 @@ class Logistra_Robots_Admin
                     $output['returnLabel']['weight'] = intval($output['returnLabel']['weight']) > 0 ? $output['returnLabel']['weight'] : $output['weight'];
                     $output['returnLabel']['printerDefault'] = empty($output['returnLabel']['printerDefault']) ? $output['printerDefault'] : $output['returnLabel']['printerDefault'];
                     if (empty($output['returnLabel']['transportProductIdentifier'])) {
-                        throw new Exception("Automatisk retur etikette satt på fraktmetoden. Men fant ikke transportprodukt.");
+                        throw new Exception("Automatisk retur etikett satt på fraktmetoden. Men fant ikke transportprodukt.");
                     }
                     if (empty($output['returnLabel']['transportAgreementId'])) {
-                        throw new Exception("Automatisk retur etikette satt på fraktmetoden. Men fant ikke transport avtale.");
+                        throw new Exception("Automatisk retur etikett satt på fraktmetoden. Men fant ikke transport avtale.");
                     }
                     if (empty($output['returnAddress'])) {
-                        throw new Exception("Du må oppdatere retur addresse under Woocommerce - Instillinger -> Logistra - API NØKKEL OG AVSENDER");
+                        throw new Exception("Du må oppdatere retur addresse under Woocommerce - Innstillinger -> Logistra - API NØKKEL OG AVSENDER");
                     }
                     $return_output = wp_parse_args($output['returnLabel'], $output);
                     $return_consignment = Logistra_Robots_Consignment::create_json_consignment($return_output);
                     $return_consignment_response = Logistra_Robots_Backend::create_consignments($return_consignment);
-                    $return_handle_consignment = Logistra_Robots_Consignment::handle_consignment_respons($return_consignment_response, [
+                    Logistra_Robots_Consignment::handle_consignment_respons($return_consignment_response, [
                         'orderId' => $orderId,
                         "logSentBefore" => false,
                         "completeOrder" => false,
-                        "title" => "Automatisk retur etikette"
+                        "title" => "Automatisk retur etikett"
                     ]);
                 }
                 $consignment = Logistra_Robots_Consignment::create_json_consignment($output);

@@ -6,7 +6,7 @@ Requires at least: 5.1
 Tested up to: 5.5.1
 Stable tag: 5.3
 WC requires at least: 3.0.0
-WC tested up to: 4.4.1
+WC tested up to: 4.5.2
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -43,6 +43,20 @@ Features
 1. Start sending orders from Woocommerce to Logistra either from Orders list (rememver to show actions) or from within the edit-order screen.
 
 == Changelog ==
+
+
+= 3.2.4 =
+* FIX Not working fallback in some cases where freight method is set.
+
+= 3.2.3 =
+* FIX Better colors on button to see if an order has been shipped.
+
+= 3.2.2 =
+* NEW Added logistra-robots-send-order hook that accepts orderId to send orders.
+* FIX Return on orders with services that was not applicable for the return consignment is now fixed. 
+
+= 3.2.1 =
+* Fix Bug after upgrade in override delivery.
 
 = 3.2.0 =
 * NEW Option on deliveries to print return shipping labels automatically when sending orders. Then put that label into package and use if needed.

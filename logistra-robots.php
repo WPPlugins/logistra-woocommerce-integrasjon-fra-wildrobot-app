@@ -16,7 +16,7 @@
  * Plugin Name:       Freight Integration for Woocommerce & Logistra Cargonizer by WildRobot
  * Plugin URI:        https://www.wildrobot.app/cargonizer
  * Description:       Integration between WooCommerce and Logistra Cargonizer - Freight administration made easy!
- * Version:           3.2.0
+ * Version:           3.2.4
  * Author:            Robertosnap
  * Author URI:        https://www.wildrobot.app
  * License:           GPL-2.0+
@@ -39,7 +39,7 @@ if (!defined('WPINC')) {
  * Start at version 1.0.0 and use SemVer - https://semver.org
  * Rename this for your plugin and update it as you release new versions.
  */
-define('LOGISTRA_ROBOTS_PLUGIN_VERSION', '3.2.0');
+define('LOGISTRA_ROBOTS_PLUGIN_VERSION', '3.2.4');
 
 
 /**
@@ -119,7 +119,7 @@ function run_logistra_robots()
 	} else if (get_option('logistra-robots-printer-default', null) === null || get_option('logistra-robots-printer-default', null) === "") {
 		// add_action('admin_notices', function () {
 		// 	$class = 'notice notice-warning';
-		// 	$message = __('Du må velge en standard etikette skriver for dine transporter (Logistra WildRobot)', 'logistra-robots');
+		// 	$message = __('Du må velge en standard etikett skriver for dine transporter (Logistra WildRobot)', 'logistra-robots');
 		// 	$url = admin_url("admin.php?page=wc-settings&tab=logistra_robots_tab");
 		// 	$link_text = __('Trykk her. ', 'logistra-robots');
 
