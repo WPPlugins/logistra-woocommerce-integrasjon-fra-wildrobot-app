@@ -44,6 +44,12 @@ Features
 
 == Changelog ==
 
+= 3.3.0 =
+* NEW Logistra Robots freight method now has feature to estimate freight cost based on API-call for cost estimation. 
+* NEW Freight estimation: Add fixed sum to estimated freight cost.
+* NEW Freight estimation: Add % sum to estimated freight cost.
+* NEW Freight estimation: Hide freight methods which could not be estimated.
+* NEW Freight estimation: Round freight cost estimation to nearest 9.
 
 = 3.2.4 =
 * FIX Not working fallback in some cases where freight method is set.

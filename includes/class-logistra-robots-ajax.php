@@ -611,6 +611,7 @@ class Ajax
             "consignment" => $consignment,
         ]);
     }
+
     public static function logistra_get_printers()
     {
         self::check_security();
@@ -633,6 +634,7 @@ class Ajax
             'printers' => $printers,
         ]);
     }
+
     public static function logistra_get_user_printer()
     {
         self::check_security();
@@ -644,6 +646,7 @@ class Ajax
             'userPrinter' => $user_printer
         ]);
     }
+
     public static function logistra_set_user_printer()
     {
         self::check_security();
@@ -655,6 +658,7 @@ class Ajax
             'messages' => [__('Oppdatert bruker printer.', 'logistra-robots')],
         ]);
     }
+
     public static function logistra_get_shipping_methods_all()
     {
         self::check_security();
@@ -700,6 +704,7 @@ class Ajax
             'shippingMethods' => $shippingMethodDTO,
         ]);
     }
+
     public static function logistra_get_return_label_settings()
     {
         self::check_security();
@@ -714,6 +719,7 @@ class Ajax
             'returnLabelSettings' => $return_label_settings,
         ]);
     }
+
     public static function logistra_update_shipping_method_relation()
     {
         self::check_security();
@@ -811,6 +817,7 @@ class Ajax
             'shipping_methods' => $shipping_method_data,
         ]);
     }
+
     public static function logistra_update_shipping_method_relation_return_label()
     {
         self::check_security();
@@ -958,6 +965,8 @@ class Ajax
         $country = self::check_field('country');
         $postcode = self::check_field('postcode');
 
+        $messages = [];
+
         if ($country === null) {
             $country = WC()->customer->get_shipping_country();
         }
@@ -966,14 +975,14 @@ class Ajax
         }
 
         // If cant get this dont get service partners
-        if ($country === null) {
+        if ($country === null || $country === "") {
             wp_send_json_success([
                 'error' => true,
                 'messages' => [__("Trenger å vite hvilket land pakken skal til for å hente utleveringssteder.", 'logistra-robots')],
                 'status' => "ERROR",
             ]);
         }
-        if ($postcode === null) {
+        if ($postcode === null || $postcode === "") {
             wp_send_json_success([
                 'error' => true,
                 'messages' => [__("Trenger å vite hvilken postkode pakken skal til for å hente utleveringssteder.", 'logistra-robots')],
@@ -991,6 +1000,8 @@ class Ajax
 
         require_once plugin_dir_path(dirname(__FILE__)) .
             'includes/class-logistra-robots-options.php';
+
+        // try to get transient
         if ($freightProductId === null && $shippingMethodId !== null) {
             $transient_shipping_method_name =
                 'logistra-robots-service-partner-response-' .
@@ -1008,8 +1019,6 @@ class Ajax
                     'status' => "READY",
                 ]);
             }
-            $shippingMethodOptions = Logistra_Robots_Options::get_shipping_method_options($shippingMethodId);
-            $freightProductId = $shippingMethodOptions['productIdentifier'];
         } else if ($freightProductId !== null && $shippingMethodId === null) {
             $transient_freight_product_name =
                 'logistra-robots-service-partner-response-' .
@@ -1034,6 +1043,12 @@ class Ajax
                 'status' => "ERROR",
             ]);
         }
+
+        // Need freightProductId if not set. 
+        if ($freightProductId === null) {
+            $shippingMethodOptions = Logistra_Robots_Options::get_shipping_method_options($shippingMethodId);
+            $freightProductId = $shippingMethodOptions['productIdentifier'];
+        }
         $transportAgreement = Logistra_Robots_Options::get_transport_agreement_for_shipping_method($freightProductId);
 
         if (!$transportAgreement["service_partner_possible"]) {
@@ -1055,6 +1070,7 @@ class Ajax
             $carrier
         );
 
+        // save transients
         if ($shippingMethodId !== null) {
             $transient_shipping_method_name =
                 'logistra-robots-service-partner-response-' .
@@ -1076,9 +1092,12 @@ class Ajax
             set_transient($transient_freight_product_name, $service_partners, 7 * DAY_IN_SECONDS);
         }
 
+
+
+        array_push($messages, "Hentet ny liste med service partnere.");
         wp_send_json_success([
             'error' => false,
-            'messages' => ["Hentet ny liste med service partnere."],
+            'messages' => $messages,
             "servicePartnerObject" => $service_partners,
             'status' => "READY",
         ]);

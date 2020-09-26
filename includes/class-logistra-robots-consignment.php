@@ -443,6 +443,11 @@ class Logistra_Robots_Consignment
             $output["orderId"] = $args['orderId'];
         }
 
+        // Estimate
+        if ($args["estimate"] !== null) {
+            $output["estimate"] = $args['estimate'];
+        }
+
         // bookingRequest
         if ($args["bookingRequest"] !== null) {
             $output["bookingRequest"] = $args['bookingRequest'];

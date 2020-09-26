@@ -7,6 +7,7 @@ class Logistra_Robots_Cargonizer
     private static $logistra_cargonizer_url_test = "https://sandbox.cargonizer.no";
     private static $endpoint_service_partner = '/service_partners.xml';
     private static $endpoint_consignments = '/consignments.xml';
+    private static $endpoint_consignment_cost = '/consignment_costs.xml';
     private static $endpoint_printers = '/printers.xml';
 
     public function __construct()
@@ -17,6 +18,30 @@ class Logistra_Robots_Cargonizer
     {
         $r['timeout'] = 5;
         return $r;
+    }
+
+    public static function estimate_consignment($consignment_xml)
+    {
+        $hash = md5($consignment_xml);
+        $transient = get_transient("logistra-robots-freightcost-estimate-" + $hash);
+        if (!empty($transient)) {
+            return $transient;
+        }
+        $api_key = get_option('logistra-robots-apikey', null);
+        $sender_id = get_option('logistra-robots-senderid', null);
+        $response = wp_remote_post(self::logistra_cargonizer_url() . self::$endpoint_consignment_cost, array(
+            'headers'     => array(
+                'X-Cargonizer-Key' => $api_key,
+                'X-Cargonizer-Sender' => $sender_id,
+            ),
+            'body' => $consignment_xml
+        ));
+        $responseBody = wp_remote_retrieve_body($response);
+        $xml = simplexml_load_string($responseBody);
+        $json = json_encode($xml);
+        $data = json_decode($json, TRUE);
+        set_transient("logistra-robots-freightcost-estimate-" + $hash, $data, 7 * DAY_IN_SECONDS);
+        return $data;
     }
 
     public static function get_service_partners($country, $postcode, $carrier)
