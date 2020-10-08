@@ -24,7 +24,7 @@ class Logistra_Robots_Options
         return $shippingMethodValues;
     }
 
-    public static function get_shipping_method_returl_label($shipping_method)
+    public static function get_shipping_method_return_label($shipping_method)
     {
         $shipping  = self::get_method_and_instance_from_shipping_method($shipping_method);
         $shippingMethodValues = array(
@@ -33,6 +33,15 @@ class Logistra_Robots_Options
             'transportAgreementId' =>  get_option("logistra-robots-shipping-relation-return-label-transport-agreement-" . $shipping['method_id'] . ':' . $shipping['instance_id'], null),
             'services' => get_option("logistra-robots-shipping-relation-return-label-services-" . $shipping['method_id'] . ':' . $shipping['instance_id'], null),
             'printerDefault' => get_option("logistra-robots-shipping-relation-return-label-printer-default-" . $shipping['method_id'] . ':' . $shipping['instance_id'], null),
+        );
+        return $shippingMethodValues;
+    }
+
+    public static function get_shipping_method_export_settings($shipping_method)
+    {
+        $shipping  = self::get_method_and_instance_from_shipping_method($shipping_method);
+        $shippingMethodValues = array(
+            'termsOfDelivery' =>  get_option("logistra-robots-shipping-relation-export-setings-terms-of-delivery-" . $shipping['method_id'] . ':' . $shipping['instance_id'], null),
         );
         return $shippingMethodValues;
     }

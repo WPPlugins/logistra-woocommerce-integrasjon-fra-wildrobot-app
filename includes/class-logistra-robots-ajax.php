@@ -101,6 +101,8 @@ class Ajax
             'logistra_get_return_label_settings' => false,
             'logistra_get_user_printer' => false,
             'logistra_set_user_printer' => false,
+            'logistra_get_shipping_method_relation_export_settings' => false,
+            'logistra_update_shipping_method_relation_export_settings' => false,
         ];
         foreach ($ajax_events as $ajax_event => $nopriv) {
             add_action('wp_ajax_woocommerce_' . $ajax_event, [
@@ -357,6 +359,7 @@ class Ajax
             'token' => get_option('logistra-robots-token', null),
         ]);
     }
+
     public static function logistra_update_sender()
     {
         self::check_security();
@@ -638,8 +641,8 @@ class Ajax
     public static function logistra_get_user_printer()
     {
         self::check_security();
-        $user_id = wp_get_current_user()->get_site_id();
-        $user_printer = get_option("logistra-robots-user-printer-" . $user_id, null);
+        // $user_id = wp_get_current_user()->get_site_id();
+        $user_printer = get_user_option("logistra-robots-user-printer");
         wp_send_json_success([
             'error' => false,
             'messages' => [__('Hentet bruker printer.', 'logistra-robots')],
@@ -652,7 +655,7 @@ class Ajax
         self::check_security();
         $printer = self::check_field('printer');
         $user = wp_get_current_user();
-        update_option("logistra-robots-user-printer-" . $user->data->ID, $printer);
+        update_user_option($user->data->ID, "logistra-robots-user-printer", $printer);
         wp_send_json_success([
             'error' => false,
             'messages' => [__('Oppdatert bruker printer.', 'logistra-robots')],
@@ -712,13 +715,91 @@ class Ajax
         require_once plugin_dir_path(dirname(__FILE__)) .
             'includes/class-logistra-robots-options.php';
 
-        $return_label_settings = Logistra_Robots_Options::get_shipping_method_returl_label($shippingMethodId);
+        $return_label_settings = Logistra_Robots_Options::get_shipping_method_return_label($shippingMethodId);
         wp_send_json_success([
             'error' => false,
             'messages' => [__('Hentet retur etikett innstillinger.', 'logistra-robots')],
             'returnLabelSettings' => $return_label_settings,
         ]);
     }
+
+    public static function logistra_update_shipping_method_relation_return_label()
+    {
+        self::check_security();
+
+        $shippingMethodId = self::check_field('shippingMethod');
+        $weight = self::check_field('weight');
+        $transportProductIdentifier = self::check_field('transportProductIdentifier');
+        $transportAgreementId = self::check_field('transportAgreementId');
+        $services = self::check_array('services');
+        $printerDefault = self::check_field('printerDefault');
+
+        update_option(
+            'logistra-robots-shipping-relation-return-label-weight-' .
+                $shippingMethodId,
+            $weight
+        );
+        update_option(
+            'logistra-robots-shipping-relation-return-label-transport-product-' .
+                $shippingMethodId,
+            $transportProductIdentifier
+        );
+        update_option(
+            'logistra-robots-shipping-relation-return-label-transport-agreement-' .
+                $shippingMethodId,
+            $transportAgreementId
+        );
+        update_option(
+            'logistra-robots-shipping-relation-return-label-services-' .
+                $shippingMethodId,
+            $services
+        );
+        update_option(
+            'logistra-robots-shipping-relation-return-label-printer-default-' .
+                $shippingMethodId,
+            $printerDefault
+        );
+
+        wp_send_json_success([
+            'error' => false,
+            'messages' => [__('Oppdatert retur etikett.', 'logistra-robots')]
+        ]);
+    }
+
+    public static function logistra_get_shipping_method_relation_export_settings()
+    {
+        self::check_security();
+        $shippingMethodId = self::check_field('shippingMethod');
+        require_once plugin_dir_path(dirname(__FILE__)) .
+            'includes/class-logistra-robots-options.php';
+
+        $export_settings = Logistra_Robots_Options::get_shipping_method_export_settings($shippingMethodId);
+        wp_send_json_success([
+            'error' => false,
+            'messages' => [__('Hentet export innstillinger.', 'logistra-robots')],
+            'exportSettings' => $export_settings,
+        ]);
+    }
+
+    public static function logistra_update_shipping_method_relation_export_settings()
+    {
+        self::check_security();
+
+        $shippingMethodId = self::check_field('shippingMethod');
+        $termsOfDelivery = self::check_array('termsOfDelivery');
+
+        update_option(
+            'logistra-robots-shipping-relation-export-setings-terms-of-delivery-' .
+                $shippingMethodId,
+            $termsOfDelivery
+        );
+
+        wp_send_json_success([
+            'error' => false,
+            'messages' => [__('Oppdatert eksport instillinger', 'logistra-robots')]
+        ]);
+    }
+
 
     public static function logistra_update_shipping_method_relation()
     {
@@ -815,49 +896,6 @@ class Ajax
             'error' => false,
             'messages' => [__('Oppdatert.', 'logistra-robots')],
             'shipping_methods' => $shipping_method_data,
-        ]);
-    }
-
-    public static function logistra_update_shipping_method_relation_return_label()
-    {
-        self::check_security();
-
-        $shippingMethodId = self::check_field('shippingMethod');
-        $weight = self::check_field('weight');
-        $transportProductIdentifier = self::check_field('transportProductIdentifier');
-        $transportAgreementId = self::check_field('transportAgreementId');
-        $services = self::check_array('services');
-        $printerDefault = self::check_field('printerDefault');
-
-        update_option(
-            'logistra-robots-shipping-relation-return-label-weight-' .
-                $shippingMethodId,
-            $weight
-        );
-        update_option(
-            'logistra-robots-shipping-relation-return-label-transport-product-' .
-                $shippingMethodId,
-            $transportProductIdentifier
-        );
-        update_option(
-            'logistra-robots-shipping-relation-return-label-transport-agreement-' .
-                $shippingMethodId,
-            $transportAgreementId
-        );
-        update_option(
-            'logistra-robots-shipping-relation-return-label-services-' .
-                $shippingMethodId,
-            $services
-        );
-        update_option(
-            'logistra-robots-shipping-relation-return-label-printer-default-' .
-                $shippingMethodId,
-            $printerDefault
-        );
-
-        wp_send_json_success([
-            'error' => false,
-            'messages' => [__('Oppdatert retur etikett.', 'logistra-robots')]
         ]);
     }
 

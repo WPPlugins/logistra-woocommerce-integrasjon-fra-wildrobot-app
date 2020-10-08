@@ -183,15 +183,20 @@ function logistra_robots_shipping_method_init()
                                 }
                                 throw new Exception("Not valid respons from Logistra when estimating freight cost");
                             }
-
                             $estimated_cost = intval($estimated_costs["net-amount"]);
                             $estimated_cost = $this->estimate_freight_cost_fixed + $estimated_cost;
                             if ($this->estimate_freight_cost_percentage > 0) {
                                 $estimated_cost = $estimated_cost + ($estimated_cost * ($this->estimate_freight_cost_percentage / 100));
                             }
+
                             if ($this->estimate_freight_cost_rouding === "yes") {
-                                $estimated_cost = (ceil($estimated_cost / 10) - 0.1) * 10;
+                                $new_shipping_tax = WC_Tax::calc_shipping_tax($estimated_cost, $rate);
+                                $estimated_cost_with_tax = $estimated_cost + $new_shipping_tax["cost"];
+                                $estimated_after_tax = (ceil($estimated_cost_with_tax / 10) - 0.1) * 10;
+                                $test = WC_Tax::get_shipping_tax_rates();
+                                $estimated_cost =  $estimated_after_tax / (100 + $test[1]["rate"]) * 100;
                             }
+
                             $rate['cost'] = $estimated_cost;
                             $has_cost = true;
                         } catch (\Throwable $error) {

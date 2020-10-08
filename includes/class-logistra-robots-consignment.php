@@ -150,13 +150,13 @@ class Logistra_Robots_Consignment
             require_once plugin_dir_path(dirname(__FILE__)) .
                 'includes/class-logistra-robots-options.php';
             $shipping_method_options = Logistra_Robots_Options::get_shipping_method_options($args['shippingMethod']);
-
-            if (($shipping_method_options["productIdentifier"] === null || $shipping_method_options["transportAgreementId"]) && get_option('logistra-robots-fallback-freight-product', 'no') === "yes") {
+            $test = get_option('logistra-robots-fallback-freight-product', 'no');
+            if (($shipping_method_options["productIdentifier"] === null || $shipping_method_options["transportAgreementId"] === null) && get_option('logistra-robots-fallback-freight-product', 'no') === "yes") {
                 $shipping_method_options = Logistra_Robots_Options::get_shipping_method_options("fallbackFreightProduct:0");
             }
 
             if ($shipping_method_options['returnLabel'] === "yes") {
-                $return_label_settings = Logistra_Robots_Options::get_shipping_method_returl_label($args['shippingMethod']);
+                $return_label_settings = Logistra_Robots_Options::get_shipping_method_return_label($args['shippingMethod']);
                 $output['returnLabel'] = $return_label_settings;
             }
             /* transferNow */
@@ -369,7 +369,7 @@ class Logistra_Robots_Consignment
         }
         // 2
         $user_id = wp_get_current_user()->get_site_id();
-        $user_printer = get_option("logistra-robots-user-printer-" . $user_id, null);
+        $user_printer = get_user_option("logistra-robots-user-printer");
         if ($user_printer !== null && !empty($user_printer)) {
             $output['printerDefault'] = $user_printer;
         }
@@ -436,8 +436,6 @@ class Logistra_Robots_Consignment
             }
         }
 
-
-
         // orderId
         if ($args["orderId"] !== null) {
             $output["orderId"] = $args['orderId'];
@@ -466,6 +464,35 @@ class Logistra_Robots_Consignment
             $output['transferTime'] = strtotime('+59 year');
         }
 
+
+        // Handle spesific delivery cases
+        // ANCHOR dhl_express_worldwide_nondoc
+        if ($output["transportProductIdentifier"] === "dhl_express_worldwide_nondoc") {
+            if (empty($args['orderId'])) {
+                if ($args['verification'] === "yes") {
+                    throw new Exception('Leveranser med DHL Express Worldwide (nondoc) må være knyttet til en ordre for å hente toll beløp og valuta.');
+                }
+            }
+            $amounts = self::get_order_amounts($args['orderId']);
+            require_once plugin_dir_path(dirname(__FILE__)) .
+                'includes/class-logistra-robots-options.php';
+            $export_settings = Logistra_Robots_Options::get_shipping_method_export_settings($args['shippingMethod']);
+            if (array_key_exists("termsOfDelivery", $export_settings)) {
+                $output["termsOfDelivery"] =  array(
+                    'code' => $export_settings["termsOfDelivery"]->code,
+                    'country' => $output["consignee"]["country"],
+                    'postcode' => $output['consignee']['postcode'],
+                    'city' => $output['consignee']['city'],
+                    'amount' => $amounts['amount'],
+                    'currency' => $amounts['currency']
+                );
+            } else {
+                if ($args['verification'] === "yes") {
+                    throw new Exception('Leveranser med DHL Express Worldwide (nondoc) krever at leveringsbetingelser er satt opp.');
+                }
+            }
+        }
+
         // $json = self::create_json_consignment();
         return $output;
     }
@@ -487,6 +514,7 @@ class Logistra_Robots_Consignment
             "orderId" => null,
             "verification" => "yes",
             'servicePartner' => null,
+            "termsOfDelivery" => null
         ]);
 
         // Check for data errors
@@ -647,6 +675,30 @@ class Logistra_Robots_Consignment
             unset($consignmentArray["consignment"][0]->references["consignee"]);
         }
 
+        // ANCHOR dhl_express_worldwide_nondoc
+        if ($args["termsOfDelivery"] !== null) {
+            $consignmentArray["consignment"][0]->tod = (object) array(
+                '_attributes' => array(
+                    'code' => $args["termsOfDelivery"]['code'],
+                    'country' => $args["termsOfDelivery"]['country'],
+                    'postcode' => $args["termsOfDelivery"]['postcode'],
+                    'city' => $args["termsOfDelivery"]['city'],
+                )
+            );
+            $added_customs_value = false;
+            foreach ($consignmentArray["consignment"][0]->services["service"] as $service) {
+                if ($service->_attributes["id"] === "dhl_express_customs_value") {
+                    $service->amount = $args["termsOfDelivery"]['amount'];
+                    $service->currency = strtolower($args["termsOfDelivery"]["currency"]);
+                    // $service['paid_by_custno'] = $args["termsOfDelivery"]['paid_by_custno'];
+                    $added_customs_value = true;
+                }
+            }
+            if ($args['verification'] === "yes" && !$added_customs_value) {
+                throw new Exception('Leveranser med DHL Express Worldwide (nondoc) krever at tjenesten Tollverdi er lagt til.');
+            }
+        }
+
         return apply_filters('logistra-robots-consignment', $consignmentArray);
     }
 
@@ -668,10 +720,13 @@ class Logistra_Robots_Consignment
     {
         $order = wc_get_order($orderId);
         $country = !empty($order->get_shipping_country()) ? $order->get_shipping_country() : $order->get_billing_country();
+        if (strlen($country) === 0) {
+            $country = "NO";
+        }
         return array(
             "name"     => apply_filters('logistra_robots_parts_cosignee_name', self::get_name_for_order($orderId)),
             "address1" => esc_html(!empty($order->get_shipping_address_1()) ? $order->get_shipping_address_1() : $order->get_billing_address_1()),
-            "country"  => apply_filters('logistra_robots_parts_cosignee_country', "NO", $orderId, $country),
+            "country"  => apply_filters('logistra_robots_parts_cosignee_country', $country, $orderId, $country),
             "postcode" => !empty($order->get_shipping_postcode()) ? $order->get_shipping_postcode() : $order->get_billing_postcode(),
             "city"     => !empty($order->get_shipping_city()) ? $order->get_shipping_city() : $order->get_billing_city(),
             "phone"    => $order->get_billing_phone(),
@@ -716,6 +771,16 @@ class Logistra_Robots_Consignment
         $country = !empty($order->get_shipping_country()) ? $order->get_shipping_country() : $order->get_billing_country();
         $postcode = !empty($order->get_shipping_postcode()) ? $order->get_shipping_postcode() : $order->get_billing_postcode();
         return self::get_pickupoint($selected_pickuppoint, $carrier, apply_filters('logistra_robots_parts_cosignee_country', "NO", $orderId, $country), $postcode);
+    }
+    private static function get_order_amounts($orderId)
+    {
+        $order = wc_get_order($orderId);
+        $amount = $order->get_total();
+        $currency = $order->get_currency();
+        return [
+            "amount" => $amount,
+            "currency" => $currency
+        ];
     }
 
     private static function get_pickupoint($selected_pickuppoint, $carrier, $country, $postcode)

@@ -22,7 +22,7 @@ class Logistra_Robots_Cargonizer
 
     public static function estimate_consignment($consignment_xml)
     {
-        $hash = md5($consignment_xml);
+        $hash = md5(wp_json_encode($consignment_xml));
         $transient = get_transient("logistra-robots-freightcost-estimate-" + $hash);
         if (!empty($transient)) {
             return $transient;

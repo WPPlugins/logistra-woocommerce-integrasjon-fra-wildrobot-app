@@ -44,6 +44,27 @@ Features
 
 == Changelog ==
 
+= 3.3.5 =
+* FIX Bug where deliveryTerm whould not show updated value in dropdown.
+
+= 3.3.5 =
+* FIX Bug when updating freight products
+
+= 3.3.4 =
+* FIX Freight estimation - Rouding when tax are applied. 
+* FIX Freight estimation caching - New way to generate hash. 
+
+= 3.3.3 =
+* Fix fallback for orders without country.
+
+= 3.3.2 =
+* FIX bug where actual freight relation would not be used if fallback was set.
+* FIX Bug in handle consignee country.
+* NEW International shipping with DHL Express Worldwide. Add delivery terms on deliveries and will automatically add customs value and currency.
+
+= 3.3.1 =
+* FIX User defined printer now properly saves its value on the user, not requiering admin rights. Privious connected printers to user will need to be reconnected. 
+
 = 3.3.0 =
 * NEW Logistra Robots freight method now has feature to estimate freight cost based on API-call for cost estimation. 
 * NEW Freight estimation: Add fixed sum to estimated freight cost.
