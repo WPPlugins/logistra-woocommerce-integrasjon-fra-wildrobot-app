@@ -44,7 +44,11 @@ Features
 
 == Changelog ==
 
-= 3.3.5 =
+= 3.4.0
+* FIX Freight estimation: Removed volume calculation because it will often give wrong results when there is no shipping box calulation. 
+* CHANGE Add admin email for customer ordered customer returns.
+
+= 3.3.6 =
 * FIX Bug where deliveryTerm whould not show updated value in dropdown.
 
 = 3.3.5 =

@@ -154,7 +154,8 @@ function logistra_robots_shipping_method_init()
                                 throw new Exception("Shipping method has not been properly setup to estimate freight cost");
                             }
 
-                            $volume = $this->get_package_volume($package);
+                            // removed volume calculation
+                            $volume = 0; //$this->get_package_volume($package);
                             $weight_for_shipping = $weight === 0 ? strval(1) : strval($weight);
 
                             $consignments = new SimpleXMLElement('<?xml version="1.0" encoding="UTF-8"?><consignments></consignments>', null, false);
@@ -398,7 +399,7 @@ function logistra_robots_shipping_method_init()
                         'class'                 => '',
                         'css'                   => 'width: 16px; paddding-top: 10px;',
                         'placeholder'           => '',
-                        'label'                 => __('Kalkuler kostnad på fraktmetoden i handlekurven til kunden med API-kall for estimert kostnad til levaransen. (kan påvirke hurtighet i nettbutikken)', 'logistra-robots'),
+                        'label'                 => __('Kalkuler kostnad på fraktmetoden i handlekurven til kunden med API-kall for estimert kostnad til levaransen. Estimert kostnad er basert på destinasjon til kunde, leveranse fraktmetoden er koblet til og vekten av handlekurven. Volum er ikke tatt i beregning da det vil ofte gi feil resultater når man ikke har posteske beregning. (kan påvirke hurtighet i nettbutikken)', 'logistra-robots'),
                         'description'           => __('Krever at fraktmetoden er relatert til en leveranse i Logistra instillinger. Gjør et API-kall til Logistra når kunden legger til varer for å prøve å få en estimert pris på leveransen som puttes inn i kostnaden til fraktmetoden.', 'logistra-robots'),
                         'default'               => 'no',
                         'desc_tip'              => true,

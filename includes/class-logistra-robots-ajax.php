@@ -1343,7 +1343,8 @@ class Ajax
                 'printerDefault' => '9999998',
                 'orderId' => $orderId,
             );
-            $consignment = Logistra_Robots_Consignment::create_consignment($args);
+            $output = Logistra_Robots_Consignment::create_consignment($args);
+            $consignment = Logistra_Robots_Consignment::create_json_consignment($output);
             $consignmentResponse = Logistra_Robots_Backend::create_consignments($consignment);
             $handledConsignment = Logistra_Robots_Consignment::handle_consignment_respons($consignmentResponse, [
                 'orderId' => $orderId,
@@ -1489,7 +1490,12 @@ class Ajax
         ];
 
         // If one need to debug this action,scedule it 10 min ahead in time. Go into Woocommerce - Status - Scheduled actions and run it from there.
-        // WC()->queue()->schedule_single(strtotime("+10 min"), 'trigger_customer_return_woocommerce_email', array($orderId, $email_args), $group = '');
+        // WC()->queue()->schedule_single(
+        //     strtotime("+10 min"),
+        //     'trigger_customer_return_woocommerce_email',
+        //     [$email_args],
+        //     $group = 'logistra-robots-customer-return'
+        // );
         WC()
             ->queue()
             ->add(
@@ -1498,7 +1504,18 @@ class Ajax
                 $group = 'logistra-robots-customer-return'
             );
 
+        try {
+            $admin_email = get_bloginfo('admin_email');
+            $headers = array('Content-Type: text/plain; charset=UTF-8');
+            wc_mail($admin_email, "Ny retur " . strval($args["orderId"]), $orderNoteText, $headers);
+        } catch (Exception $e) {
+            $order->add_order_note("Kunne ikke sende epost til admin ved retur opprettelse.", 0, true);
+        }
+
         $order->add_order_note($orderNoteText, 0, true);
+
+
+
 
         wp_send_json_success([
             'error' => false,
