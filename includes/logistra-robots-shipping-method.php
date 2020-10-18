@@ -201,7 +201,9 @@ function logistra_robots_shipping_method_init()
                             $rate['cost'] = $estimated_cost;
                             $has_cost = true;
                         } catch (\Throwable $error) {
-                            // array_push($messages, $error->getMessage());
+                            if ($this->estimate_freight_cost_required === "yes") {
+                                $valid = false;
+                            }
                         }
                     }
 

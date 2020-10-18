@@ -730,8 +730,8 @@ class Logistra_Robots_Consignment
             "postcode" => !empty($order->get_shipping_postcode()) ? $order->get_shipping_postcode() : $order->get_billing_postcode(),
             "city"     => !empty($order->get_shipping_city()) ? $order->get_shipping_city() : $order->get_billing_city(),
             "phone"    => $order->get_billing_phone(),
-            "mobile"   => $order->get_billing_phone(),
-            "email"    => esc_html($order->get_billing_email()),
+            "mobile"   => apply_filters("logistra-robots-consignment-consignee-mobile", $order->get_billing_phone(), $orderId),
+            "email"    => apply_filters("logistra-robots-consignment-consignee-email", esc_html($order->get_billing_email()), $orderId),
             "contact-person"    => esc_html(!empty($order->get_formatted_shipping_full_name()) ? $order->get_formatted_shipping_full_name() : $order->get_formatted_billing_full_name()),
             "address2"    => esc_html(!empty($order->get_shipping_address_2()) ? $order->get_shipping_address_2() : $order->get_billing_address_2())
         );

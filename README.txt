@@ -44,6 +44,15 @@ Features
 
 == Changelog ==
 
+= 3.4.3 = 
+* Added notification when user does not seem to have admin rights.
+* Fixed style issues.
+
+= 3.4.2 = 
+* NEW Added consignment consignee filters
+= 3.4.1 =
+* FIX Possible case where freight estimation remove freight mehod would not actual remove the option on API request fail.
+
 = 3.4.0
 * FIX Freight estimation: Removed volume calculation because it will often give wrong results when there is no shipping box calulation. 
 * CHANGE Add admin email for customer ordered customer returns.

@@ -375,7 +375,10 @@ class Logistra_Robots_Admin
      */
     public function enqueue_scripts()
     {
+        $user = wp_get_current_user();
+        $caps = $user->roles;
         $php_to_js_variables = array(
+            'wc_roles' => $caps,
             'wc_ajax_url' => WC()->ajax_url(),
             'security' => wp_create_nonce($this->securityNounce),
             'apikey' => get_option('logistra-robots-apikey', null),
