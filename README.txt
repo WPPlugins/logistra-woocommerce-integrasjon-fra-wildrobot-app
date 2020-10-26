@@ -43,6 +43,12 @@ Features
 1. Start sending orders from Woocommerce to Logistra either from Orders list (rememver to show actions) or from within the edit-order screen.
 
 == Changelog ==
+= 3.5.0 =
+* NEW Logistra Robots freight method has setting for setting cost to 0 when users add free freight coupon.
+* NEW Logistra Robots freight method has setting for debugging freight estimatation calculation.
+* NEW Logistra Robots freight method has setting doing volume calculation in freight estimation.
+* FIX Changed weight and volume normalization in freight estimation.
+* NEW Added general option to calculate volume for all shipments connected to orders.
 
 = 3.4.3 = 
 * Added notification when user does not seem to have admin rights.

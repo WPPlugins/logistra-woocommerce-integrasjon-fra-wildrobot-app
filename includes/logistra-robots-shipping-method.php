@@ -69,6 +69,9 @@ function logistra_robots_shipping_method_init()
                 $this->estimate_freight_cost_fixed        = $this->get_option('estimate_freight_cost_fixed');
                 $this->estimate_freight_cost_percentage        = $this->get_option('estimate_freight_cost_percentage');
                 $this->estimate_freight_cost_rouding        = $this->get_option('estimate_freight_cost_rouding');
+                $this->estimate_freight_cost_volume        = $this->get_option('estimate_freight_cost_volume');
+                $this->debug        = $this->get_option('debug');
+                $this->coupon_free_freight        = $this->get_option('coupon_free_freight');
 
                 // Save settings in admin if you have any defined
                 add_action('woocommerce_update_options_shipping_' . $this->id, array($this, 'process_admin_options'));
@@ -83,6 +86,10 @@ function logistra_robots_shipping_method_init()
              */
             public function calculate_shipping($package = array())
             {
+                if ($this->debug === "yes") {
+                    $logger = new WC_Logger();
+                    $context = ['source' => 'logistra-robots-freight-method'];
+                };
                 $has_cost = false;
                 $valid = true;
                 $rate = array(
@@ -151,11 +158,17 @@ function logistra_robots_shipping_method_init()
                                 if ($this->estimate_freight_cost_required === "yes") {
                                     $valid = false;
                                 }
+                                if ($this->debug === "yes") {
+                                    $logger->info("Du må koble et leveranse produkt til fraktmetode " . $this->title . " for å gjør frakt estimering på den.", $context);
+                                }
                                 throw new Exception("Shipping method has not been properly setup to estimate freight cost");
                             }
 
-                            // removed volume calculation
-                            $volume = 0; //$this->get_package_volume($package);
+                            $volume = 0;
+                            if ($this->estimate_freight_cost_volume === "yes") {
+                                $volume = $this->get_package_volume($package);
+                            }
+
                             $weight_for_shipping = $weight === 0 ? strval(1) : strval($weight);
 
                             $consignments = new SimpleXMLElement('<?xml version="1.0" encoding="UTF-8"?><consignments></consignments>', null, false);
@@ -163,6 +176,24 @@ function logistra_robots_shipping_method_init()
                             $consignment->addAttribute("transport_agreement", $shipping_method_options["transportAgreement"]["ta_id"]);
                             $product = $consignment->addChild('product', $shipping_method_options["productIdentifier"]);
                             $parts = $consignment->addChild('parts');
+
+                            if ($shipping_method_options["transportAgreement"]["requires_service_partner"] === true) {
+                                $servicePartnersObject = Logistra_Robots_Cargonizer::get_service_partners(
+                                    $country,
+                                    $postcode,
+                                    $shipping_method_options["carrier"]
+                                );
+                                $bestMatch = $servicePartnersObject["servicePartners"][0];
+
+                                $service_partner = $parts->addChild('service_partner');
+                                $service_partner->addChild('number', $bestMatch["number"]);
+                                $service_partner->addChild('name', $bestMatch["name"]);
+                                $service_partner->addChild('address1', $bestMatch["address1"]);
+                                $service_partner->addChild('postcode', $bestMatch["postcode"]);
+                                $service_partner->addChild('city', $bestMatch["city"]);
+                                $service_partner->addChild('country', $bestMatch["country"]);
+                            }
+
 
                             $consignee = $parts->addChild('consignee');
                             $consignee->addChild('name', "Estimate freight");
@@ -177,7 +208,13 @@ function logistra_robots_shipping_method_init()
                             $item->addAttribute("volume", strval($volume));
 
                             $output = $consignments->asXML();
+                            if ($this->debug === "yes") {
+                                $logger->info("Freight cost REQUST: " . wc_print_r($output, true), $context);
+                            }
                             $estimated_costs = $logistra_cargonizer->estimate_consignment($output);
+                            if ($this->debug === "yes") {
+                                $logger->info("Freight cost RESPONSE: " . wc_print_r($estimated_costs, true), $context);
+                            };
                             if (!array_key_exists("net-amount", $estimated_costs)) {
                                 if ($this->estimate_freight_cost_required === "yes") {
                                     $valid = false;
@@ -186,16 +223,27 @@ function logistra_robots_shipping_method_init()
                             }
                             $estimated_cost = intval($estimated_costs["net-amount"]);
                             $estimated_cost = $this->estimate_freight_cost_fixed + $estimated_cost;
+                            if ($this->debug === "yes") {
+                                $logger->info('Estimated cost after fixed ' . $estimated_cost, $context);
+                            };
                             if ($this->estimate_freight_cost_percentage > 0) {
                                 $estimated_cost = $estimated_cost + ($estimated_cost * ($this->estimate_freight_cost_percentage / 100));
+                                if ($this->debug === "yes") {
+                                    $logger->info('Estimated cost after percentage ' . $estimated_cost, $context);
+                                };
                             }
 
                             if ($this->estimate_freight_cost_rouding === "yes") {
                                 $new_shipping_tax = WC_Tax::calc_shipping_tax($estimated_cost, $rate);
                                 $estimated_cost_with_tax = $estimated_cost + $new_shipping_tax["cost"];
                                 $estimated_after_tax = (ceil($estimated_cost_with_tax / 10) - 0.1) * 10;
-                                $test = WC_Tax::get_shipping_tax_rates();
-                                $estimated_cost =  $estimated_after_tax / (100 + $test[1]["rate"]) * 100;
+                                $tax_rate = WC_Tax::get_shipping_tax_rates();
+                                $estimated_cost =  $estimated_after_tax / (100 + $tax_rate[1]["rate"]) * 100;
+                                if ($this->debug === "yes") {
+                                    $logger->info('Estimated cost with tax before rouding:   ' . $estimated_cost_with_tax, $context);
+                                    $logger->info('Estimated cost after rouding with tax:    ' . $estimated_after_tax, $context);
+                                    $logger->info('Estimated cost after rouding without tax: ' . $estimated_cost, $context);
+                                };
                             }
 
                             $rate['cost'] = $estimated_cost;
@@ -204,9 +252,11 @@ function logistra_robots_shipping_method_init()
                             if ($this->estimate_freight_cost_required === "yes") {
                                 $valid = false;
                             }
+                            if ($this->debug === "yes") {
+                                $logger->error($error->getMessage(), $context);
+                            };
                         }
                     }
-
 
                     if ($this->free_treshhold === "yes") {
                         $notice = get_option('logistra-robots-free-freight-notice', null) === "yes";
@@ -228,7 +278,26 @@ function logistra_robots_shipping_method_init()
                         }
                     }
 
+                    // If customers attaches a coupon with free freight and store has put this option on, set cost to 0.
+                    if ($this->coupon_free_freight === "yes") {
+                        $coupons = WC()->cart->get_coupons();
+                        if ($coupons) {
+                            foreach ($coupons as $code => $coupon) {
+                                if ($coupon->is_valid() && $coupon->get_free_shipping()) {
+                                    if ($this->debug === "yes") {
+                                        $logger->info("Fant fri frakt kupong kode", $context);
+                                    };
+                                    $rate['cost'] = 0;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+
                     if ($this->max_value_treshhold === "yes" && $order_total > floatval($this->max_value)) {
+                        if ($this->debug === "yes") {
+                            $logger->info("Fraktmetode fjernet fra valg fordi den er over max verdi. Total " . $order_total . " Max: " . floatval($this->max_value), $context);
+                        };
                         $valid = false;
                     }
                 }
@@ -239,9 +308,6 @@ function logistra_robots_shipping_method_init()
                     do_action('woocommerce_' . $this->id . '_shipping_add_rate', $this, $rate);
                 }
             }
-
-
-
 
             public function get_package_weight($package = array())
             {
@@ -261,6 +327,10 @@ function logistra_robots_shipping_method_init()
                             }
                         }
                     }
+                }
+                $weight_unit = get_option('woocommerce_weight_unit');
+                if ($weight_unit !== "kg") {
+                    $weight = wc_get_weight($weight, "kg", $weight_unit);
                 }
                 if ($weight > 0)
                     return round($weight, 3, PHP_ROUND_HALF_DOWN);
@@ -285,8 +355,15 @@ function logistra_robots_shipping_method_init()
                         }
                     }
                 }
+                $volume_unit = get_option('woocommerce_dimension_unit');
+                // ensures we have cm
+                if ($volume_unit !== "cm") {
+                    $volume = wc_get_dimension($volume, "cm", $volume_unit);
+                }
+                // Logistra must be dm3 so we need to convert it
+                $volume = $volume * 0.001;
                 if ($volume > 0)
-                    return round($volume, 3, PHP_ROUND_HALF_DOWN) / 1000;
+                    return round($volume, 3, PHP_ROUND_HALF_DOWN);
                 return 0;
             }
 
@@ -395,13 +472,26 @@ function logistra_robots_shipping_method_init()
                         'default'               => '0',
                         'desc_tip'              => true
                     ),
+                    'coupon_free_freight' => array(
+                        'title'                 => __('Gratis frakt dersom kupong med gratis frakt legges til av kunde.', 'logistra-robots'),
+                        'type'                  => 'checkbox',
+                        'class'                 => '',
+                        'css'                   => 'width: 16px; paddding-top: 10px;',
+                        'placeholder'           => '',
+                        'label'                 => __('Gratis ved gratis frakt kupong?', 'logistra-robots'),
+                        // 'description'           => __('', 'logistra-robots'),
+                        'default'               => 'no',
+                        'desc_tip'              => true,
+                        'custom_attributes'     => array(),
+                        'disabled'              => false,
+                    ),
                     'estimate_freight_cost' => array(
                         'title'                 => __('Estimer kostnad: Aktiver', 'logistra-robots'),
                         'type'                  => 'checkbox',
                         'class'                 => '',
                         'css'                   => 'width: 16px; paddding-top: 10px;',
                         'placeholder'           => '',
-                        'label'                 => __('Kalkuler kostnad på fraktmetoden i handlekurven til kunden med API-kall for estimert kostnad til levaransen. Estimert kostnad er basert på destinasjon til kunde, leveranse fraktmetoden er koblet til og vekten av handlekurven. Volum er ikke tatt i beregning da det vil ofte gi feil resultater når man ikke har posteske beregning. (kan påvirke hurtighet i nettbutikken)', 'logistra-robots'),
+                        'label'                 => __('Kalkuler kostnad på fraktmetoden i handlekurven til kunden med API-kall for estimert kostnad til levaransen. Estimert kostnad er basert på destinasjon til kunde, leveranse fraktmetoden er koblet til og vekten av handlekurven. Kundens valgt utleveringssted blir IKKE tatt med i beregningen, den vil kalkulere på nærmste. (Denne funksjonaliteten kan påvirke hurtighet i nettbutikken.)', 'logistra-robots'),
                         'description'           => __('Krever at fraktmetoden er relatert til en leveranse i Logistra instillinger. Gjør et API-kall til Logistra når kunden legger til varer for å prøve å få en estimert pris på leveransen som puttes inn i kostnaden til fraktmetoden.', 'logistra-robots'),
                         'default'               => 'no',
                         'desc_tip'              => true,
@@ -444,6 +534,32 @@ function logistra_robots_shipping_method_init()
                         'css'                   => 'width: 16px; paddding-top: 10px;',
                         'placeholder'           => '',
                         'label'                 => __('Skal estimert kostnad bli opprundet til nærmeste 9', 'logistra-robots'),
+                        // 'description'           => __('', 'logistra-robots'),
+                        'default'               => 'no',
+                        'desc_tip'              => true,
+                        'custom_attributes'     => array(),
+                        'disabled'              => false,
+                    ),
+                    'estimate_freight_cost_volume' => array(
+                        'title'                 => __('Estimer kostnad: Beregn volum', 'logistra-robots'),
+                        'type'                  => 'checkbox',
+                        'class'                 => '',
+                        'css'                   => 'width: 16px; paddding-top: 10px;',
+                        'placeholder'           => '',
+                        'label'                 => __('Vil sende inn kalkulert volum av alle produktene for å få estimert pris. (obs. bruker kun volum fra produkter hvor den finner lengde, bredde, høyde. Volumpriser kan være ganske forskjellige ifra vektpriser).', 'logistra-robots'),
+                        // 'description'           => __('', 'logistra-robots'),
+                        'default'               => 'no',
+                        'desc_tip'              => true,
+                        'custom_attributes'     => array(),
+                        'disabled'              => false,
+                    ),
+                    'debug' => array(
+                        'title'                 => __('Feilsøking', 'logistra-robots'),
+                        'type'                  => 'checkbox',
+                        'class'                 => '',
+                        'css'                   => 'width: 16px; paddding-top: 10px;',
+                        'placeholder'           => '',
+                        'label'                 => __('Vil logge alle forspørsler i WC -> Status -> Logs -> logistra-robots-freight-method', 'logistra-robots'),
                         // 'description'           => __('', 'logistra-robots'),
                         'default'               => 'no',
                         'desc_tip'              => true,

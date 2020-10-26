@@ -269,6 +269,7 @@ class Ajax
         $freeFreightAlmostValue = self::check_field('freeFreightAlmostValue');
         $freeFreightNotice = self::check_field('freeFreightNotice');
         $fallbackFreightProduct = self::check_field('fallbackFreightProduct');
+        $calculateVolume = self::check_field('calculateVolume');
 
         update_option('logistra-robots-setting-complete-order', $completeOrder);
         update_option(
@@ -316,6 +317,10 @@ class Ajax
         update_option(
             'logistra-robots-fallback-freight-product',
             $fallbackFreightProduct
+        );
+        update_option(
+            'logistra-robots-calculate-volume',
+            $calculateVolume
         );
 
         wp_send_json_success([

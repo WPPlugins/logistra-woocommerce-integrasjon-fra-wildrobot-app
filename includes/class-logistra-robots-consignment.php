@@ -338,7 +338,8 @@ class Logistra_Robots_Consignment
         } else if ($args["orderId"] !== null) {
             $output['consigneeMessage'] = self::get_carrier_message_for_order($args["orderId"]);
         }
-        /* packages - calculate if volume not set*/
+        $test = get_option('logistra-robots-calculate-volume');
+        /* Volume */
         if ($args['length'] !== null && $args['height'] !== null && $args['width'] !== null && $args['volume'] === null) {
             $output['dimensions'] = self::get_dimensions($args);
         } else if ($args['length'] !== null && $args['height'] !== null && $args['width'] !== null && $args['volume'] !== null) {
@@ -348,6 +349,8 @@ class Logistra_Robots_Consignment
                 'width' => $args['width'],
                 'volume' => $args['volume'],
             );
+        } else if ($args['orderId'] !== null && get_option('logistra-robots-calculate-volume') === "yes") {
+            $output['dimensions'] = self::get_dimensions_from_order($args['orderId']);
         }
 
         /* returnAddress */
@@ -896,6 +899,46 @@ class Logistra_Robots_Consignment
         return $array;
     }
 
+
+
+    private static function get_dimensions_from_order($orderId)
+    {
+        $order = wc_get_order($orderId);
+        $_pf = new WC_Product_Factory();
+
+        $values = [
+            "length" => 0,
+            "width" => 0,
+            "height" => 0,
+            "volume" => 0,
+        ];
+        if (sizeof($order->get_items(), false) > 0) {
+            foreach ($order->get_items() as $item) {
+                if ($item['product_id'] > 0) {
+                    $_product = $_pf->get_product($item['product_id']);
+                    if (!is_object($_product)) continue; // skip virtual products
+
+                    if (!$_product->is_virtual()) {
+                        if ($_product->get_length() && $_product->get_width() && $_product->get_height()) {
+                            $values["length"] = $values["length"] + ($_product->get_length() * $item['quantity']);
+                            $values["width"] = $values["width"] + ($_product->get_width() * $item['quantity']);
+                            $values["height"] = $values["height"] + ($_product->get_height() * $item['quantity']);
+                        }
+                    }
+                }
+            }
+            $values["volume"] = $values["length"] * $values["width"] * $values["height"];
+            $volume_unit = get_option('woocommerce_dimension_unit');
+            // ensures we have cm
+            if ($volume_unit !== "cm") {
+                $values["volume"] = wc_get_dimension($values["volume"], "cm", $volume_unit);
+            }
+            // Logistra must be dm3 so we need to convert it
+            $values["volume"] = $values["volume"] * 0.001;
+            $values["volume"] = $values["volume"] > 0 ? round($values["volume"], 3, PHP_ROUND_HALF_DOWN) : 0;
+            return $values;
+        }
+    }
     private static function get_dimensions($args)
     {
         $array = array();
@@ -903,7 +946,16 @@ class Logistra_Robots_Consignment
             $array["length"] = strval($args['length']);
             $array["height"] = strval($args['height']);
             $array["width"] = strval($args['width']);
-            $array["volume"] = strval(($args['length'] * $args['height'] * $args['width']) / 1000);
+
+            $volume = $args['length'] * $args['height'] * $args['width'];
+            $volume_unit = get_option('woocommerce_dimension_unit');
+            // ensures we have cm
+            if ($volume_unit !== "cm") {
+                $volume = wc_get_dimension($volume, "cm", $volume_unit);
+            }
+            // Logistra must be dm3 so we need to convert it
+            $volume = $volume * 0.001;
+            $array["volume"] = strval($volume);
         }
         return $array;
     }

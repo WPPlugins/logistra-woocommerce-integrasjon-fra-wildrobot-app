@@ -418,6 +418,7 @@ class Logistra_Robots_Admin
             'freeFreightAlmostValue' => get_option('logistra-robots-free-freight-almost-value', 0),
             'returnDaysDeadline' => get_option('logistra-robots-setting-customer-return-days-deadline', 14),
             'fallbackFreightProduct' => get_option('logistra-robots-fallback-freight-product', 'no'),
+            'calculateVolume' => get_option('logistra-robots-calculate-volume', 'no'),
         );
 
         /*
