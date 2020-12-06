@@ -103,6 +103,8 @@ class Ajax
             'logistra_set_user_printer' => false,
             'logistra_get_shipping_method_relation_export_settings' => false,
             'logistra_update_shipping_method_relation_export_settings' => false,
+            'logistra_get_shipping_method_relation_priority_settings' => false,
+            'logistra_update_shipping_method_relation_priority_settings' => false,
         ];
         foreach ($ajax_events as $ajax_event => $nopriv) {
             add_action('wp_ajax_woocommerce_' . $ajax_event, [
@@ -252,6 +254,7 @@ class Ajax
     {
         self::check_security();
         $completeOrder = self::check_field('completeOrder');
+        $completeOrderToStatus = self::check_field('completeOrderToStatus');
         $sendConsignmentOnCompleteOrder = self::check_field(
             'sendConsignmentOnCompleteOrder'
         );
@@ -272,6 +275,7 @@ class Ajax
         $calculateVolume = self::check_field('calculateVolume');
 
         update_option('logistra-robots-setting-complete-order', $completeOrder);
+        update_option('logistra-robots-setting-complete-order-to-status', $completeOrderToStatus);
         update_option(
             'logistra-robots-setting-send-consignment-on-complete-order',
             $sendConsignmentOnCompleteOrder
@@ -792,16 +796,56 @@ class Ajax
 
         $shippingMethodId = self::check_field('shippingMethod');
         $termsOfDelivery = self::check_array('termsOfDelivery');
+        $customerNumber = self::check_field('customerNumber');
 
         update_option(
             'logistra-robots-shipping-relation-export-setings-terms-of-delivery-' .
                 $shippingMethodId,
             $termsOfDelivery
         );
+        update_option(
+            'logistra-robots-shipping-relation-export-setings-customer-number-' .
+                $shippingMethodId,
+            $customerNumber
+        );
 
         wp_send_json_success([
             'error' => false,
             'messages' => [__('Oppdatert eksport instillinger', 'logistra-robots')]
+        ]);
+    }
+
+    public static function logistra_get_shipping_method_relation_priority_settings()
+    {
+        self::check_security();
+        $shippingMethodId = self::check_field('shippingMethod');
+        require_once plugin_dir_path(dirname(__FILE__)) .
+            'includes/class-logistra-robots-options.php';
+
+        $settings = Logistra_Robots_Options::get_shipping_method_priority_settings($shippingMethodId);
+        wp_send_json_success([
+            'error' => false,
+            'messages' => [__('Hentet prioritets innstillinger.', 'logistra-robots')],
+            'prioritySettings' => $settings,
+        ]);
+    }
+
+    public static function logistra_update_shipping_method_relation_priority_settings()
+    {
+        self::check_security();
+
+        $shippingMethodId = self::check_field('shippingMethod');
+        $priority = self::check_array('priority');
+
+        update_option(
+            'logistra-robots-shipping-relation-priority-' .
+                $shippingMethodId,
+            $priority
+        );
+
+        wp_send_json_success([
+            'error' => false,
+            'messages' => [__('Oppdatert prioritets instillinger', 'logistra-robots')]
         ]);
     }
 

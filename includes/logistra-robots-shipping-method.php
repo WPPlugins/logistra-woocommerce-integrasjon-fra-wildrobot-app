@@ -350,7 +350,7 @@ function logistra_robots_shipping_method_init()
                         if (!$_product->is_virtual()) {
 
                             if ($_product->get_length() && $_product->get_width() && $_product->get_height()) {
-                                $volume += $_product->get_length() * $_product->get_width() * $_product->get_height() * $item['quantity'];
+                                $volume += ($_product->get_length() * $_product->get_width() * $_product->get_height()) * $item['quantity'];
                             }
                         }
                     }

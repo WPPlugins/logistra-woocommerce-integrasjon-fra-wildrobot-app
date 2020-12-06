@@ -42,6 +42,16 @@ class Logistra_Robots_Options
         $shipping  = self::get_method_and_instance_from_shipping_method($shipping_method);
         $shippingMethodValues = array(
             'termsOfDelivery' =>  get_option("logistra-robots-shipping-relation-export-setings-terms-of-delivery-" . $shipping['method_id'] . ':' . $shipping['instance_id'], null),
+            'customerNumber' =>  get_option("logistra-robots-shipping-relation-export-setings-customer-number-" . $shipping['method_id'] . ':' . $shipping['instance_id'], null),
+        );
+        return $shippingMethodValues;
+    }
+
+    public static function get_shipping_method_priority_settings($shipping_method)
+    {
+        $shipping  = self::get_method_and_instance_from_shipping_method($shipping_method);
+        $shippingMethodValues = array(
+            'priority' =>  get_option("logistra-robots-shipping-relation-priority-" . $shipping['method_id'] . ':' . $shipping['instance_id'], null),
         );
         return $shippingMethodValues;
     }

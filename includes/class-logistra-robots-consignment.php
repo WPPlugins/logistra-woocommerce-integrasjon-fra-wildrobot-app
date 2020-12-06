@@ -95,8 +95,13 @@ class Logistra_Robots_Consignment
 
             /* Should we complete the order */
             if ($args['completeOrder'] === true && (get_option('logistra-robots-setting-complete-order') == 'yes') ? true : false) {
-                if (wc_is_order_status('wc-completed')) {
-                    $order->update_status('completed');
+                $completeOrderToStatus = get_option('logistra-robots-setting-complete-order-to-status', null);
+                $new_status = 'wc-completed';
+                if ($completeOrderToStatus !== null && $completeOrderToStatus !== "") {
+                    $new_status = $completeOrderToStatus;
+                }
+                if (wc_is_order_status($new_status)) {
+                    $order->update_status($new_status);
                     $orderNoteText .= __('- Ordren ble fullført ved opprettelse av levering.', 'logistra-robots') . '</br>';
                 }
             }
@@ -487,11 +492,25 @@ class Logistra_Robots_Consignment
                     'postcode' => $output['consignee']['postcode'],
                     'city' => $output['consignee']['city'],
                     'amount' => $amounts['amount'],
-                    'currency' => $amounts['currency']
+                    'currency' => $amounts['currency'],
+                    "customerNumber" => $export_settings["customerNumber"],
                 );
             } else {
                 if ($args['verification'] === "yes") {
                     throw new Exception('Leveranser med DHL Express Worldwide (nondoc) krever at leveringsbetingelser er satt opp.');
+                }
+            }
+        }
+        if ($output["services"] !== null) {
+            foreach ($output["services"] as $service) {
+                if ($service->identifier === "bring_priority") {
+                    if ($args['shippingMethod'] === null) {
+                        throw new Exception('Leveranser med tjensten prioritet må angis med prioritetsnivå');
+                    }
+                    require_once plugin_dir_path(dirname(__FILE__)) .
+                        'includes/class-logistra-robots-options.php';
+                    $priority_settings = Logistra_Robots_Options::get_shipping_method_priority_settings($args['shippingMethod']);
+                    $service->user_values = $priority_settings["priority"];
                 }
             }
         }
@@ -650,20 +669,44 @@ class Logistra_Robots_Consignment
         $serviceArray = array();
         foreach ($args['services'] as $service) {
             if (is_array($service)) {
+                // wildrobot_booking_request
                 if ($service['identifier'] === "wildrobot_booking_request") {
                     $consignmentArray["consignment"][0]->booking_request = true;
                     continue;
                 }
+                // bring_priority
+                if ($service['identifier'] === "bring_priority") {
+                    array_push($serviceArray, (object) array(
+                        '_attributes' => array(
+                            'id' => $service['identifier'],
+                            'type' =>  $service['user_values']->value
+                        )
+                    ));
+                    continue;
+                }
+                // Add all services to consignment
                 array_push($serviceArray, (object) array(
                     '_attributes' => array(
                         'id' => $service['identifier'],
                     )
                 ));
             } else {
+                // wildrobot_booking_request
                 if ($service->identifier === "wildrobot_booking_request") {
                     $consignmentArray["consignment"][0]->booking_request = true;
                     continue;
                 }
+                // bring_priority
+                if ($service->identifier === "bring_priority") {
+                    array_push($serviceArray, (object) array(
+                        '_attributes' => array(
+                            'id' => $service->identifier,
+                            'type' =>  $service->user_values->value
+                        )
+                    ));
+                    continue;
+                }
+                // Add all services to consignment
                 array_push($serviceArray, (object) array(
                     '_attributes' => array(
                         'id' => $service->identifier,
@@ -693,7 +736,7 @@ class Logistra_Robots_Consignment
                 if ($service->_attributes["id"] === "dhl_express_customs_value") {
                     $service->amount = $args["termsOfDelivery"]['amount'];
                     $service->currency = strtolower($args["termsOfDelivery"]["currency"]);
-                    // $service['paid_by_custno'] = $args["termsOfDelivery"]['paid_by_custno'];
+                    $service->paid_by_custno = $args["termsOfDelivery"]["customerNumber"];
                     $added_customs_value = true;
                 }
             }
@@ -701,6 +744,7 @@ class Logistra_Robots_Consignment
                 throw new Exception('Leveranser med DHL Express Worldwide (nondoc) krever at tjenesten Tollverdi er lagt til.');
             }
         }
+
 
         return apply_filters('logistra-robots-consignment', $consignmentArray);
     }
@@ -729,7 +773,7 @@ class Logistra_Robots_Consignment
         return array(
             "name"     => apply_filters('logistra_robots_parts_cosignee_name', self::get_name_for_order($orderId)),
             "address1" => esc_html(!empty($order->get_shipping_address_1()) ? $order->get_shipping_address_1() : $order->get_billing_address_1()),
-            "country"  => apply_filters('logistra_robots_parts_cosignee_country', $country, $orderId, $country),
+            "country"  => apply_filters('logistra_robots_parts_cosignee_country', $country, $orderId),
             "postcode" => !empty($order->get_shipping_postcode()) ? $order->get_shipping_postcode() : $order->get_billing_postcode(),
             "city"     => !empty($order->get_shipping_city()) ? $order->get_shipping_city() : $order->get_billing_city(),
             "phone"    => $order->get_billing_phone(),
@@ -778,10 +822,11 @@ class Logistra_Robots_Consignment
     private static function get_order_amounts($orderId)
     {
         $order = wc_get_order($orderId);
+        $tax = $order->get_total_tax();
         $amount = $order->get_total();
         $currency = $order->get_currency();
         return [
-            "amount" => $amount,
+            "amount" => $amount - $tax,
             "currency" => $currency
         ];
     }
@@ -899,8 +944,6 @@ class Logistra_Robots_Consignment
         return $array;
     }
 
-
-
     private static function get_dimensions_from_order($orderId)
     {
         $order = wc_get_order($orderId);
@@ -913,21 +956,48 @@ class Logistra_Robots_Consignment
             "volume" => 0,
         ];
         if (sizeof($order->get_items(), false) > 0) {
+            $max_dimensions = [
+                "length" => 0,
+                "width" => 0,
+                "height" => 0,
+            ];
             foreach ($order->get_items() as $item) {
                 if ($item['product_id'] > 0) {
                     $_product = $_pf->get_product($item['product_id']);
                     if (!is_object($_product)) continue; // skip virtual products
 
                     if (!$_product->is_virtual()) {
-                        if ($_product->get_length() && $_product->get_width() && $_product->get_height()) {
-                            $values["length"] = $values["length"] + ($_product->get_length() * $item['quantity']);
-                            $values["width"] = $values["width"] + ($_product->get_width() * $item['quantity']);
-                            $values["height"] = $values["height"] + ($_product->get_height() * $item['quantity']);
+                        $dimensions = [
+                            "length" => intval($_product->get_length()),
+                            "width" => intval($_product->get_width()),
+                            "height" => intval($_product->get_height()),
+                        ];
+                        $dimension_diff = [
+                            "length" => $max_dimensions["length"] - $dimensions["length"],
+                            "width" => $max_dimensions["width"] - $dimensions["width"],
+                            "height" => $max_dimensions["height"] - $dimensions["height"],
+                        ];
+                        asort($dimension_diff);
+                        $i = 0;
+                        foreach ($dimension_diff as $dimension => $value) {
+                            if ($i !== 2) {
+                                $max_dimensions[$dimension] = $max_dimensions[$dimension] + $dimensions[$dimension];
+                            } else {
+                                $max_dimensions[$dimension] = max($max_dimensions[$dimension], ($dimensions[$dimension] * $item['quantity']));
+                            }
+                            $i++;
+                        }
+                        if ($dimensions["length"] && $dimensions["width"] && $dimensions["height"]) {
+                            $values["length"] = $values["length"] + ($dimensions["length"] * $item['quantity']);
+                            $values["width"] = $values["width"] + ($dimensions["width"] * $item['quantity']);
+                            $values["height"] = $values["height"] + ($dimensions["height"] * $item['quantity']);
+                            $values["volume"] = $values["volume"] + (($dimensions["length"] * $dimensions["width"] * $dimensions["height"]) * $item['quantity']);
                         }
                     }
                 }
             }
-            $values["volume"] = $values["length"] * $values["width"] * $values["height"];
+            // TODO Box / package volume calculator
+            // $values["box_volume"] = $max_dimensions["length"] * $max_dimensions["width"] * $max_dimensions["height"];
             $volume_unit = get_option('woocommerce_dimension_unit');
             // ensures we have cm
             if ($volume_unit !== "cm") {

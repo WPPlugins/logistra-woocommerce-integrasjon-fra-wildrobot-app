@@ -375,10 +375,13 @@ class Logistra_Robots_Admin
      */
     public function enqueue_scripts()
     {
+        $wc_statuses = wc_get_order_statuses();
         $user = wp_get_current_user();
-        $caps = $user->roles;
+        $caps = $user->allcaps;
         $php_to_js_variables = array(
-            'wc_roles' => $caps,
+            'wc_caps' => $caps,
+            'wc_statuses' => $wc_statuses,
+            'completeOrderToStatus' => get_option('logistra-robots-setting-complete-order-to-status', null),
             'wc_ajax_url' => WC()->ajax_url(),
             'security' => wp_create_nonce($this->securityNounce),
             'apikey' => get_option('logistra-robots-apikey', null),

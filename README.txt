@@ -43,6 +43,35 @@ Features
 1. Start sending orders from Woocommerce to Logistra either from Orders list (rememver to show actions) or from within the edit-order screen.
 
 == Changelog ==
+
+= 3.5.9 =
+* NEW Added possiblity to set custom order status after processing order delivery.
+* FIX invoice list scroll
+
+= 3.5.8 =
+* Added service bring2_personal_delivery
+
+= 3.5.7 =
+* NEW Calculate dimensions based on multiple packages.
+
+= 3.5.6 =
+* FIX DHL order amount tax
+
+= 3.5.5 =
+* NEW Support for Bring priority service.
+
+= 3.5.4 =
+* FIX Admin check message, now properly displays only when user missing manage_options capability. 
+
+= 3.5.3 =
+* NEW Added paid by customer nr as setting on DHL international. 
+
+= 3.5.2 =
+* Fix for freight estimate caching.
+
+= 3.5.1 =
+* Fix payment page.
+
 = 3.5.0 =
 * NEW Logistra Robots freight method has setting for setting cost to 0 when users add free freight coupon.
 * NEW Logistra Robots freight method has setting for debugging freight estimatation calculation.
