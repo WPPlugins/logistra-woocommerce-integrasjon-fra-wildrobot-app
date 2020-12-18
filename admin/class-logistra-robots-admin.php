@@ -10,6 +10,7 @@
  * @subpackage Logistra_Robots/admin
  */
 
+
 /**
  * The admin-specific functionality of the plugin.
  *
@@ -84,10 +85,13 @@ class Logistra_Robots_Admin
 
         // Adding to admin order list bulk dropdown a custom action 'send_order_transport'
         add_filter('bulk_actions-edit-shop_order', [$this, 'bulk_actions_send_order_transport'], 20, 1);
+        add_filter('bulk_actions-edit-shop_order', [$this, 'bulk_actions_picklist_order'], 20, 1);
         // Action for bulk
         add_filter('handle_bulk_actions-edit-shop_order', [$this, 'bulk_action_send_order_transport'], 10, 3);
+        add_filter('handle_bulk_actions-edit-shop_order', [$this, 'bulk_action_picklist_order'], 10, 3);
         // The results notice from bulk action on orders
         add_action('admin_notices', [$this, 'bulk_action_send_order_transport_admin_notice',]);
+        add_action('admin_notices', [$this, 'bulk_action_picklist_order_admin_notice',]);
 
         // Add email for customer returns
         add_filter('woocommerce_email_classes', [$this, 'add_customer_return_woocommerce_email'], 10);
@@ -96,8 +100,76 @@ class Logistra_Robots_Admin
 
         // Custom hook to send orders
         add_action("logistra-robots-send-order", [$this, 'send_order', 10, 1]);
+
+        // Add qrcode to packing slip
+        add_action('wpo_wcpdf_after_document_label', [$this, 'logistra_robots_packing_slip_qr_code'], 10, 2);
+
+        // Change look for pdf packslip
+        add_filter('wpo_wcpdf_paper_format', [$this, 'wcpdf_custom_mm_page_size'], 10, 2);
+        add_action('wpo_wcpdf_custom_styles', [$this, 'wpo_wcpdf_custom_styles'], 10, 2);
     }
 
+    function wcpdf_custom_mm_page_size($paper_format, $template_type)
+    {
+        // change the values below
+        $width = 102; //mm!
+        $height = 192; //mm!
+
+        //convert mm to points
+        $paper_format = array(0, 0, ($width / 25.4) * 72, ($height / 25.4) * 72);
+
+        return $paper_format;
+    }
+
+
+    function wpo_wcpdf_custom_styles($document_type, $document)
+    {
+?>
+        @page {
+        margin-top: 2mm;
+        margin-bottom: 2mm;
+        margin-left: 4mm;
+        margin-right: 2mm;
+        }
+
+        .document-type-label {
+        float:left;
+        }
+
+        h1 {
+        font-size: 8pt;
+        margin: 5mm 0;
+        }
+
+        body {
+        font-size: 6pt;
+        }
+
+        table.head {
+        margin-bottom: 2mm;
+        }
+        <?php
+    }
+
+    // ADD QR CODE to packing slip 
+    function logistra_robots_packing_slip_qr_code($template_type, $order)
+    {
+        $order_id = $order->get_id();
+        require_once plugin_dir_path(dirname(__FILE__)) .
+            'includes/class-logistra-robots-utils.php';
+
+        $qr_url = Logistra_Robots_Utils::picklist_qr_code_url($order_id);
+
+        // $document = wcpdf_get_document($template_type, $order);
+        if ($template_type == 'packing-slip') {
+        ?>
+
+            <div class="qr-code" style="display:inline;">
+                <img src="<?php echo $qr_url ?>">
+            </div>
+<?php
+        }
+    }
     public function add_customer_return_woocommerce_email($email_classes)
     {
         $modules = json_decode(get_option('logistra-robots-modules', wp_json_encode([])));
@@ -130,6 +202,56 @@ class Logistra_Robots_Admin
         $count_error = intval($_REQUEST['errors_count']);
 
         printf('<div id="message" class="updated fade"><p>' . _n('Sendte %s / %s ordre for transport.', 'Sendte %s / %s ordre for transport. Sjekk Woocommerce -> Status -> Logs -> logistra-robots-bulk-.log for å se årsak.', $count_error + 1, 'orders_sent_transport') . '</p></div>', $count, $count + $count_error);
+    }
+
+    public function bulk_action_picklist_order_admin_notice()
+    {
+        if (empty($_REQUEST['picklist_order'])) {
+            return;
+        } // Exit
+        $count = intval($_REQUEST['processed_count']);
+        $count_error = intval($_REQUEST['errors_count']);
+
+        printf('<div id="message" class="updated fade"><p>' . _n('Lagde %s / %s plukklister.', 'Lagde %s / %s plukklister. Sjekk Woocommerce -> Status -> Logs -> logistra-robots-picklist-.log for å se årsak.', $count_error + 1, 'orders_sent_transport') . '</p></div>', $count, $count + $count_error);
+    }
+
+    public function bulk_action_picklist_order($redirect_to, $action, $post_ids)
+    {
+        if ($action !== 'picklist_order') {
+            return $redirect_to;
+        } // Exit
+        $logger = new WC_Logger();
+        $context = ['source' => 'logistra-robots-picklist'];
+        $logger->info('_________Startet bulk plukkliste generering______________', $context);
+        $logger->info(wc_print_r($post_ids, true), $context);
+
+        $processed_ids = [];
+        $error_ids = [];
+        require_once plugin_dir_path(dirname(__FILE__)) .
+            'includes/class-logistra-robots-utils.php';
+        require_once plugin_dir_path(dirname(__FILE__)) .
+            'includes/class-logistra-robots-backend.php';
+
+        foreach ($post_ids as $order_id) {
+            try {
+                if (empty($order_id)) {
+                    throw new Exception(__('Må ha ordre id for å generere plukkliste.', 'logistra-robots'));
+                }
+
+                // Create and send a ready PDF picklist for print
+                $pdf = Logistra_Robots_Utils::create_picklist_pdf($order_id);
+                $picklist_res = Logistra_Robots_Backend::create_picklist($pdf, get_option("logistra-robots-picklist-printer"));
+            } catch (\Throwable $error) {
+                $logger->error("Feil ordre ID: " . $order_id . ". " . $error->getMessage(), $context);
+                $error_ids[] = $order_id;
+                continue;
+            }
+
+            $logger->info("Opprettet plukkliste for " . $order_id . " med bulk. " . wc_print_r($picklist_res, true), $context);
+            $processed_ids[] = $order_id;
+        }
+
+        return $redirect_to = add_query_arg(['picklist_order' => 1, 'processed_count' => count($processed_ids), 'errors_count' => count($error_ids), 'processed_ids' => implode(',', $processed_ids),], $redirect_to);
     }
 
     public function bulk_action_send_order_transport($redirect_to, $action, $post_ids)
@@ -195,6 +317,14 @@ class Logistra_Robots_Admin
     public function bulk_actions_send_order_transport($actions)
     {
         $actions['send_order_transport'] = __('Send ordre med transport', 'logistra-robots');
+        return $actions;
+    }
+
+    public function bulk_actions_picklist_order($actions)
+    {
+        if (get_option("logistra-robots-picklist-active") === "yes") {
+            $actions['picklist_order'] = __('Lag plukkliste ', 'logistra-robots');
+        }
         return $actions;
     }
 
@@ -322,7 +452,7 @@ class Logistra_Robots_Admin
         if (get_option("logistra-robots-picklist-active") === "yes") {
             $picked = get_post_meta($order_id, 'logistra-robots-picked', true) == 'yes' ? 'true' : 'false';
 
-            echo "<div class='logistra-robots-picked-order' data-id=" . $order_id . ' data-picked=' . $picked . ' ></div>';
+            echo "<div class='logistra-robots-picklist-order' data-id=" . $order_id . ' data-picked=' . $picked . ' ></div>';
         }
     }
 
@@ -420,6 +550,10 @@ class Logistra_Robots_Admin
             'freeFreightNotice' => get_option('logistra-robots-free-freight-notice', ''),
             'freeFreightAlmostValue' => get_option('logistra-robots-free-freight-almost-value', 0),
             'returnDaysDeadline' => get_option('logistra-robots-setting-customer-return-days-deadline', 14),
+            'picklistActive' => get_option('logistra-robots-picklist-active', "no"),
+            'picklistPrinter' => get_option('logistra-robots-picklist-printer', null),
+            'picklistShowDescription' => get_option('logistra-robots-picklist-show-description', 'no'),
+            'picklistPage' => get_option('logistra-robots-picklist-page', null),
             'fallbackFreightProduct' => get_option('logistra-robots-fallback-freight-product', 'no'),
             'calculateVolume' => get_option('logistra-robots-calculate-volume', 'no'),
         );

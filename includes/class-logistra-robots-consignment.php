@@ -106,7 +106,6 @@ class Logistra_Robots_Consignment
                 }
             }
             /* Log info to order */
-            $order = wc_get_order($args['orderId']);
             $order->add_order_note($orderNoteText);
         }
 
@@ -341,7 +340,7 @@ class Logistra_Robots_Consignment
         if ($args["carrierMessage"] !== null) {
             $output['carrierMessage'] = $args["carrierMessage"];
         } else if ($args["orderId"] !== null) {
-            $output['consigneeMessage'] = self::get_carrier_message_for_order($args["orderId"]);
+            $output['carrierMessage'] = self::get_carrier_message_for_order($args["orderId"]);
         }
         $test = get_option('logistra-robots-calculate-volume');
         /* Volume */
@@ -363,13 +362,12 @@ class Logistra_Robots_Consignment
             $output['returnAddress'] = self::get_return_address();
         }
 
-        /* printerDefault */
         /* 
         1. Overkjørings printer
         2. Bruker printer
         3. Fraktmetoden printer blir så valgt
         4. Deretter går den på default printer */
-        /* printerDefault */
+
 
         // 3
         if (!array_key_exists("printerDefault", $output) || $output["printerDefault"] === null) {
@@ -622,6 +620,8 @@ class Logistra_Robots_Consignment
                             )
                         ),
                     ),
+                    "messages" => array(),
+                    "references" => array(),
                 ),
             ),
         ); // END consignments array

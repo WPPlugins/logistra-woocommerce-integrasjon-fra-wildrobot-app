@@ -44,6 +44,10 @@ Features
 
 == Changelog ==
 
+= 3.6.0 =
+* NEW You can now print picklist on label printer. It will include both a picklist and a QRcode. The QRcode can be scanned with a mobile to fullfill the order 
+and thereby create a freight label (Must be configured in settings). Requires the free plugin https://nb.wordpress.org/plugins/woocommerce-pdf-invoices-packing-slips/
+
 = 3.5.9 =
 * NEW Added possiblity to set custom order status after processing order delivery.
 * FIX invoice list scroll

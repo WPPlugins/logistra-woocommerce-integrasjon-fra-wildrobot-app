@@ -23,10 +23,12 @@
 class Logistra_Robots_Backend
 {
     private static $logistra_backend_url_prod = "https://logistra-robots-backend.herokuapp.com";
-    private static $logistra_backend_url_test = "https://logistra-robots-backend-stage.herokuapp.com"; // Use ngrok if you are running the server on localhost
-    // private static $logistra_backend_url_test = "https://lrobotsdemo.loca.lt"; // practically never used
+    // private static $logistra_backend_url_test = "https://logistra-robots-backend-stage.herokuapp.com"; // Use ngrok if you are running the server on localhost
+    private static $logistra_backend_url_test = "https://lrobotsdemo.loca.lt"; // practically never used
     private static $endpoint_service_partner = '/cargonizer/service_partners';
     private static $endpoint_consignments = '/cargonizer/consignments';
+    private static $endpoint_picklist = '/cargonizer/picklist';
+    private static $endpoint_picklist_generate = '/cargonizer/picklist-generate';
 
     public static function get_service_partners($country, $postcode, $carrier)
     {
@@ -56,6 +58,60 @@ class Logistra_Robots_Backend
         $logger->info($body, $context);
 
         $response = wp_remote_post(self::logistra_backend_url() . self::$endpoint_consignments, array(
+            'headers' => array(
+                'Authorization' => "bearer " . get_option('logistra-robots-token', null),
+                "Content-type"        => "application/json",
+            ),
+            'body'    => $body,
+            // 'timeout' => 20000 // Should not be needed.
+        ));
+
+        $repsponseBody = wp_remote_retrieve_body($response);
+        $responeObject = json_decode($repsponseBody);
+        $logger->info("=== response === ", $context);
+        $logger->info($repsponseBody, $context);
+
+        return $responeObject;
+    }
+
+    public static function create_picklist($pdf, $printer_id)
+    {
+        $body = json_encode(array(
+            "pdf" => base64_encode($pdf),
+            "printer" => $printer_id
+        ));
+        $logger = new WC_Logger();
+        $context = array('source' => 'logistra-robots-picklist');
+        $logger->info("=== request === ", $context);
+        $logger->info("Picklist to printer " . $printer_id, $context);
+
+        $response = wp_remote_post(self::logistra_backend_url() . self::$endpoint_picklist, array(
+            'headers' => array(
+                'Authorization' => "bearer " . get_option('logistra-robots-token', null),
+                "Content-type"        => "application/json",
+            ),
+            'body'    => $body,
+            // 'timeout' => 20000 // Should not be needed.
+        ));
+
+        $repsponseBody = wp_remote_retrieve_body($response);
+        $responeObject = json_decode($repsponseBody);
+        $logger->info("=== response === ", $context);
+        $logger->info($repsponseBody, $context);
+
+        return $responeObject;
+    }
+    public static function generate_picklist($picklist_data)
+    {
+        $body = json_encode(array(
+            "picklist" => $picklist_data
+        ));
+        $logger = new WC_Logger();
+        $context = array('source' => 'logistra-robots-picklist');
+        $logger->info("=== request === ", $context);
+        $logger->info($body, $context);
+
+        $response = wp_remote_post(self::logistra_backend_url() . self::$endpoint_picklist_generate, array(
             'headers' => array(
                 'Authorization' => "bearer " . get_option('logistra-robots-token', null),
                 "Content-type"        => "application/json",

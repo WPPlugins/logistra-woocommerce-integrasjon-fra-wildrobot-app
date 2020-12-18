@@ -97,6 +97,10 @@ class Ajax
             'logistra_check_order_for_return' => true,
             'logistra_get_service_partners' => true,
             'logistra_create_customer_return_order' => true,
+            'logistra_print_picklist' => false,
+            'logistra_complete_picked_order' => true,
+            'logistra_update_picklist_settings' => false,
+            'logistra_get_pages' => false,
             'logistra_update_shipping_method_relation_return_label' => false,
             'logistra_get_return_label_settings' => false,
             'logistra_get_user_printer' => false,
@@ -124,6 +128,79 @@ class Ajax
 
     /* BACKEND METHODS */
 
+    public static function logistra_get_pages()
+    {
+        self::check_security();
+
+        $pages = get_pages();
+        wp_send_json_success([
+            'error' => false,
+            'messages' => [__('Fant data.', 'logistra-robots')],
+            'pages' => $pages
+        ]);
+    }
+
+    public static function logistra_print_picklist()
+    {
+        self::check_security();
+        try {
+            $orderId = self::check_field('orderId');
+
+            require_once plugin_dir_path(dirname(__FILE__)) .
+                'includes/class-logistra-robots-utils.php';
+            require_once plugin_dir_path(dirname(__FILE__)) .
+                'includes/class-logistra-robots-backend.php';
+            // require_once plugin_dir_path(dirname(__FILE__)) .
+            //     'includes/class-logistra-robots-consignment.php';
+            if (empty($orderId)) {
+                throw new Exception(__('Må ha ordre id for å generere plukkliste.', 'logistra-robots'));
+            }
+            // $default_consignment_args = $args = [
+            //     "orderId" => $orderId,
+            //     "verification" => "no",
+            // ];
+            // Send data about picklist and let server generate
+            // $output = Logistra_Robots_Consignment::create_consignment_with_shipping_method($default_consignment_args);
+            // $consignment_data = Logistra_Robots_Consignment::create_json_consignment($output);
+            // $picklist_data = Logistra_Robots_Utils::create_picklist_json($orderId, $consignment_data);
+            // $picklist_res = Logistra_Robots_Backend::generate_picklist($picklist_data);
+
+            // Create and send a ready PDF picklist for print
+            $pdf = Logistra_Robots_Utils::create_picklist_pdf($orderId);
+            $picklist_res = Logistra_Robots_Backend::create_picklist($pdf, get_option("logistra-robots-picklist-printer"));
+
+
+            wp_send_json_success([
+                'error' => false,
+                'messages' => [__('Oppdatert.', 'logistra-robots')],
+                'picklist_data' => $picklist_data,
+                'picklist_res' => $picklist_res
+            ]);
+        } catch (\Throwable $error) {
+            wp_send_json_success([
+                'error' => true,
+                'messages' => [$error->getMessage()],
+            ]);
+        }
+    }
+    public static function logistra_update_picklist_settings()
+    {
+        self::check_security();
+        $picklistActive = self::check_field('picklistActive');
+        $picklistPrinter = self::check_field('picklistPrinter');
+        $picklistShowDescription = self::check_field('picklistShowDescription');
+        $picklistPage = self::check_field('picklistPage');
+
+        update_option('logistra-robots-picklist-active', $picklistActive);
+        update_option('logistra-robots-picklist-printer', $picklistPrinter);
+        update_option('logistra-robots-picklist-show-description', $picklistShowDescription);
+        update_option('logistra-robots-picklist-page', $picklistPage);
+
+        wp_send_json_success([
+            'error' => false,
+            'messages' => [__('Oppdatert.', 'logistra-robots')],
+        ]);
+    }
     public static function logistra_update_wildrobot_username()
     {
         self::check_security();
@@ -1574,6 +1651,48 @@ class Ajax
         ]);
     }
 
+    public static function logistra_complete_picked_order()
+    {
+        self::check_security();
+        $orderId = self::check_field('orderId');
+        try {
+            if (get_option("logistra-robots-picklist-active") !== "yes") {
+                throw new Exception(__("Plukkliste ikke aktivert", 'logistra-robots'));
+            }
+            $user = wp_get_current_user();
+            if (count($user->roles) === 0) {
+                throw new Exception(__("Din bruker har ingen rolle i denne butikken.", "logistra-robots"));
+            }
+            $order = wc_get_order($orderId);
+            $orderNoteText = "";
+            // Complete order to status
+            $completeOrderToStatus = get_option('logistra-robots-setting-complete-order-to-status', null);
+            $new_status = 'wc-completed';
+            if ($completeOrderToStatus !== null && $completeOrderToStatus !== "") {
+                $new_status = $completeOrderToStatus;
+            }
+            if (!wc_is_order_status($new_status)) {
+                throw new Exception("Fullfør " . $new_status . " status ikke funnet.");
+            }
+            $success = $order->update_status($new_status);
+            if (!$success) {
+                throw new Exception("Prøvde å fullføre, men systemet sa at det ikke gikk. Kontakt din administrator.");
+            }
+            $orderNoteText .= __('- Ordren ble fullført ved skanning av plukkliste av bruker ' . $user->locale_get_display_name(), 'logistra-robots') . '</br>';
+            $order->add_order_note($orderNoteText);
+            $create_label = get_option('logistra-robots-setting-send-consignment-on-complete-order', null) === 'yes';
+            $response_text = $create_label ? __("Ordre fullført, vil opprette frakt.", 'logistra-robots') : __("Ordre fullført.", "logistra-robots");
+            wp_send_json_success([
+                'error' => false,
+                'messages' => [$response_text],
+            ]);
+        } catch (\Throwable $th) {
+            wp_send_json_success([
+                'error' => true,
+                'messages' => [__('Plukkliste funksjonalitet er ikke aktivert.', 'logistra-robots')],
+            ]);
+        }
+    }
     /* PRIVATE METHODS */
 
     private static function check_security()
