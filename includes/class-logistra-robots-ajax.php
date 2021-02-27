@@ -165,6 +165,9 @@ class Ajax
             // $picklist_data = Logistra_Robots_Utils::create_picklist_json($orderId, $consignment_data);
             // $picklist_res = Logistra_Robots_Backend::generate_picklist($picklist_data);
 
+            // change layout and style on packing-slip so it fits printer.
+            add_filter('wpo_wcpdf_paper_format', [Logistra_Robots_Admin::class, 'wcpdf_custom_mm_page_size'], 10, 2);
+            add_action('wpo_wcpdf_custom_styles', [Logistra_Robots_Admin::class, 'wpo_wcpdf_custom_styles'], 10, 2);
             // Create and send a ready PDF picklist for print
             $pdf = Logistra_Robots_Utils::create_picklist_pdf($orderId);
             $picklist_res = Logistra_Robots_Backend::create_picklist($pdf, get_option("logistra-robots-picklist-printer"));
@@ -1461,7 +1464,7 @@ class Ajax
                 'transportDescription' => 'Retur på kundeordre:' . $orderId,
                 'weight' => $weight,
                 'consigneeMessage' => 'Retur bestilt av kunde.',
-                'emailreturnLabel' => true,
+                'emailLabel' => true,
                 'transferNow' => Logistra_Robots_Utils::is_test()
                     ? false
                     : true,

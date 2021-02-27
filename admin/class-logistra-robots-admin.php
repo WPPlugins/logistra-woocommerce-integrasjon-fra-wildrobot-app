@@ -103,10 +103,6 @@ class Logistra_Robots_Admin
 
         // Add qrcode to packing slip
         add_action('wpo_wcpdf_after_document_label', [$this, 'logistra_robots_packing_slip_qr_code'], 10, 2);
-
-        // Change look for pdf packslip
-        add_filter('wpo_wcpdf_paper_format', [$this, 'wcpdf_custom_mm_page_size'], 10, 2);
-        add_action('wpo_wcpdf_custom_styles', [$this, 'wpo_wcpdf_custom_styles'], 10, 2);
     }
 
     function wcpdf_custom_mm_page_size($paper_format, $template_type)
@@ -220,6 +216,9 @@ class Logistra_Robots_Admin
         if ($action !== 'picklist_order') {
             return $redirect_to;
         } // Exit
+        // change layout and style on packing-slip so it fits printer.
+        add_filter('wpo_wcpdf_paper_format', [__CLASS__, 'wcpdf_custom_mm_page_size'], 10, 2);
+        add_action('wpo_wcpdf_custom_styles', [__CLASS__, 'wpo_wcpdf_custom_styles'], 10, 2);
         $logger = new WC_Logger();
         $context = ['source' => 'logistra-robots-picklist'];
         $logger->info('_________Startet bulk plukkliste generering______________', $context);

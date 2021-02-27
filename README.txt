@@ -44,6 +44,12 @@ Features
 
 == Changelog ==
 
+= 3.6.2 =
+* Fix Return email label to customers.
+
+= 3.6.1 =
+* Fix so packing slip style does not interfer with default style when not used for freight print.
+
 = 3.6.0 =
 * NEW You can now print picklist on label printer. It will include both a picklist and a QRcode. The QRcode can be scanned with a mobile to fullfill the order 
 and thereby create a freight label (Must be configured in settings). Requires the free plugin https://nb.wordpress.org/plugins/woocommerce-pdf-invoices-packing-slips/
