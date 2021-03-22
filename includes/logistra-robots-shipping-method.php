@@ -338,10 +338,10 @@ function logistra_robots_shipping_method_init()
                         }
                     }
                 }
-                $weight_unit = get_option('woocommerce_weight_unit');
-                if ($weight_unit !== "kg") {
-                    $weight = wc_get_weight($weight, "kg", $weight_unit);
-                }
+                // $weight_unit = get_option('woocommerce_weight_unit');
+                // if ($weight_unit !== "kg") {
+                //     $weight = wc_get_weight($weight, "kg", $weight_unit);
+                // }
                 if ($weight > 0)
                     return round($weight, 3, PHP_ROUND_HALF_DOWN);
                 return 0;

@@ -49,8 +49,11 @@ Features
 
 == Changelog ==
 
+= 4.1.0 =
+* BREAKING Freight method will now use your Woocommerce weight unit when calculating weight on Logistra Robots Freight method. If you use anything but KG for Woocommerce weight, you WILL NEED to change your values in the freight method.
+
 = 4.0.6 =
-* FIX Show freight method units on Wildrobot freight method.
+* FIX Freight method now properly displays what units the weight or currency will be denomitated inn.
 * NEW Possibility too sett free freight if weight is under certain value.
 
 = 4.0.5-beta =
