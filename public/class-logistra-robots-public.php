@@ -69,6 +69,104 @@ class Logistra_Robots_Public
 		add_shortcode('wildrobot-return-order', array($this, 'add_return_order_app'));
 		// add_shortcode('wildrobot-picklist', array($this, 'add_picklist_complete_order'));
 		add_filter('the_content', array($this, 'add_picklist_to_page'));
+
+		// Shipping calculator pickup point
+		add_filter('woocommerce_locate_template', array($this, 'logistra_robots_locate_template'), 1, 3);
+		add_filter('logistra_robots_service_partner_select',  array($this, "logistra_robots_cart_shipping_template_args"), 1, 2);
+		add_action('woocommerce_checkout_order_processed', array($this, 'logistra_robots_woocommerce_checkout_process'), 10, 3);
+	}
+
+	function logistra_robots_woocommerce_checkout_process($order_id, $posted_data, $order)
+	{
+		if (isset($_POST["logistra_robots_select_servicepartner"]) && !empty($_POST["logistra_robots_select_servicepartner"])) {
+			$service_partner_number = $_POST["logistra_robots_select_servicepartner"];
+		} else if (isset($_POST["shipping_service_partner"]) && !empty($_POST["shipping_service_partner"])) {
+			$service_partner_number = $_POST["shipping_service_partner"];
+		}
+		if (!empty($service_partner_number)) {
+			update_post_meta($order->get_id(), "_shipping_service_partner", $service_partner_number);
+		}
+	}
+
+
+	function logistra_robots_cart_shipping_template_args($service_partner_object, $args)
+	{
+		try {
+			require_once plugin_dir_path(dirname(__FILE__)) .
+				'includes/class-logistra-robots-options.php';
+			$shippingMethodOptions = Logistra_Robots_Options::get_shipping_method_options($args["chosen_method"]);
+			$freightProductId = $shippingMethodOptions['productIdentifier'];
+			$transportAgreement = Logistra_Robots_Options::get_transport_agreement_for_shipping_method($freightProductId);
+			$service_partner_possible = false;
+			if ($transportAgreement->service_partner_possible) {
+				$service_partner_possible = true;
+			}
+			if (in_array($transportAgreement->identifier, ["bring_small_parcel_a_no_rfid", "bring_small_parcel_a", "bring2_small_parcel_a_no_rfid", "bring2_small_parcel_a", "postnord_mypack_home_small"])) {
+				$service_partner_possible = false;
+			}
+			$carrier_identifier = $transportAgreement->ta_carrier->identifier;
+			$carrier_name = $transportAgreement->ta_carrier->name;
+			require_once plugin_dir_path(dirname(__FILE__)) .
+				'includes/class-logistra-robots-cargonizer.php';
+			$postcode = $args["package"]["destination"]["postcode"];
+			$country = $args["package"]["destination"]["country"];
+			$logistra_cargonizer = new Logistra_Robots_Cargonizer();
+			$res = $logistra_cargonizer->get_service_partners(
+				$country,
+				$postcode,
+				$carrier_identifier
+			);
+			if (empty($res["servicePartners"])) {
+				$service_partner_possible = false;
+			}
+
+			$service_partner_key_label = [
+				null => "Velg nærmeste for meg",
+			];
+			foreach ($res["servicePartners"] as $service_partner) {
+				$service_partner_key_label[$service_partner["number"]] = $service_partner["name"] . ", " . $service_partner["postcode"] . ", " . $service_partner["city"];
+			}
+			$service_partner_object = (object) [
+				"carrier_name" => $carrier_name,
+				"carrier_identifier" => $carrier_identifier,
+				"service_partner_possible" => $service_partner_possible,
+				"requires_service_partner" => $transportAgreement->requires_service_partner,
+				"service_partners" => $res["servicePartners"],
+				"service_partner_select_values" => $service_partner_key_label,
+			];
+
+			return apply_filters("logistra_robots_cart_shipping_service_partner_object", $service_partner_object);
+		} catch (\Throwable $error) {
+			return false;
+		}
+	}
+
+	function logistra_robots_locate_template($template, $template_name, $template_path)
+	{
+		global $woocommerce;
+		$_template = $template;
+		if (!$template_path)
+			$template_path = $woocommerce->template_url;
+
+		// $plugin_path  = untrailingslashit(plugin_dir_path(__FILE__))  . '/template/woocommerce/';
+		$plugin_path  = plugin_dir_path(dirname(__FILE__)) . 'templates/woocommerce/';
+		// $plugin_path  = plugin_dir_path(dirname(__FILE__) . '/template/woocommerce/');
+
+		// Look within passed path within the theme - this is priority
+		$template = locate_template(
+			array(
+				$template_path . $template_name,
+				$template_name
+			)
+		);
+
+		if (!$template && file_exists($plugin_path . $template_name))
+			$template = $plugin_path . $template_name;
+
+		if (!$template)
+			$template = $_template;
+
+		return $template;
 	}
 
 	public function add_picklist_to_page($content = null)
@@ -93,11 +191,11 @@ class Logistra_Robots_Public
 
 	public function add_return_order_app($atts, $content = null)
 	{
-		$modules = json_decode(get_option('logistra-robots-modules', wp_json_encode(array())));
+		$modules = get_option('logistra-robots-modules', []);
 		$a = shortcode_atts(array(
 			'url'		=> '#',
 		), $atts);
-		if (in_array("customerReturn", $modules)) {
+		if (is_array($modules) && in_array("customerReturn", $modules)) {
 			$content = '<div id="customer-return-order-wildrobot-logistra-app">Laster retur...</div>';
 		} else {
 			$content = '<div id="">Kunde retur ikke aktivert.</div>';
@@ -112,7 +210,7 @@ class Logistra_Robots_Public
 
 	public function return_order_endpoint_content()
 	{
-		wc_get_template('return-order.php', array(), '', plugin_dir_path(dirname(__FILE__)) . 'templates/');
+		wc_get_template('return-order.php', array(), '', plugin_dir_path(dirname(__FILE__)) . 'templates/woocommerce/myaccount');
 	}
 
 	public function menu_items_add_return_order($items, $endpoints)
@@ -195,8 +293,8 @@ class Logistra_Robots_Public
 				'pickupPointCheckout' => get_option('logistra-robots-pickuppoint-checkout', 'yes'),
 				'closestServicePartner' => __('Velg nærmeste for meg', 'logistra-robots'),
 				'woocommercePageTitle' => site_url(),
-				'customerReturnMethods' => json_encode(get_option('logistra-robots-customer-return-methods', array())),
-				'modules' => json_encode(get_option('logistra-robots-modules', wp_json_encode(array()))),
+				'customerReturnMethods' => get_option('logistra-robots-customer-return-methods', []),
+				'modules' => get_option('logistra-robots-modules', []),
 			)
 		);
 	}

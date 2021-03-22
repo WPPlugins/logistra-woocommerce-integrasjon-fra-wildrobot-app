@@ -20,7 +20,8 @@
  * @subpackage Logistra_Robots/includes
  * @author     Robertosnap <robertosnap+spam@pm.me>
  */
-class Logistra_Robots_Deactivator {
+class Logistra_Robots_Deactivator
+{
 
 	/**
 	 * Short Description. (use period)
@@ -29,8 +30,12 @@ class Logistra_Robots_Deactivator {
 	 *
 	 * @since    1.0.0
 	 */
-	public static function deactivate() {
-
+	public static function deactivate()
+	{
+		// delete_option('logistra-robots-modules');
+		// delete_option('logistra-robots-customer-return-methods');
+		// delete_option('logistra-robots-printers');
+		// delete_option('logistra-robots-transport-agreements');
+		// delete_option('logistra-robots-settings-current-tab');
 	}
-
 }

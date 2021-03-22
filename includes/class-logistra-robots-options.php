@@ -79,18 +79,17 @@ class Logistra_Robots_Options
 
     public static function get_transport_agreement_for_shipping_method($transportProduct)
     {
-        $transport_agreements_encoded_from_js = get_option('logistra-robots-transport-agreements', wp_json_encode(new stdClass()));
-        $js_to_php_hack = stripslashes($transport_agreements_encoded_from_js);
-        $transport_agreements = json_decode($js_to_php_hack, true);
+        // TODO Må sannsyngvvis kovertere dette til object $transport_agreement["identifier"]
+        $transport_agreements = get_option('logistra-robots-transport-agreements', []);
         $currentTransportAgreement = null;
         foreach ($transport_agreements as $transport_agreement) {
-            if ($transportProduct === $transport_agreement["identifier"]) {
+            if ($transportProduct === $transport_agreement->identifier) {
                 $currentTransportAgreement = $transport_agreement;
                 break;
             }
         }
         if (!empty($currentTransportAgreement) && !array_key_exists('services', $currentTransportAgreement)) {
-            $currentTransportAgreement["services"] = array("service" => array());
+            $currentTransportAgreement->services = array("service" => array());
         }
         return $currentTransportAgreement;
     }

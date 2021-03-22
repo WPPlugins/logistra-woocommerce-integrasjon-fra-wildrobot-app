@@ -2,7 +2,7 @@
 
 class Logistra_Robots_Consignment
 {
-    public static function handle_consignment_respons($consignment_response, $args)
+    public static function handle_consignment_respons($shipment, $args)
     {
         $args = wp_parse_args($args, [
             "orderId" => null,
@@ -19,17 +19,17 @@ class Logistra_Robots_Consignment
         $messages = array();
 
         /* no reponse */
-        if ($consignment_response === null || $consignment_response === 404 || empty($consignment_response)) {
+        if ($shipment === null || $shipment === 404 || empty($shipment)) {
             throw new Exception(__('Ingen kobling til fraktserver.', 'logistra-robots'));
         }
 
         /* error */
-        if (property_exists($consignment_response, 'error')) {
-            if (is_string($consignment_response->error)) {
-                $orderNoteText .=  substr($consignment_response->error, 0, 80) . '</br>';
-                array_push($messages, substr($consignment_response->error, 0, 80));
-            } else if (is_array($consignment_response->error)) {
-                foreach ($consignment_response->error as $error) {
+        if (property_exists($shipment, 'error')) {
+            if (is_string($shipment->error)) {
+                $orderNoteText .=  substr($shipment->error, 0, 80) . '</br>';
+                array_push($messages, substr($shipment->error, 0, 80));
+            } else if (is_array($shipment->error)) {
+                foreach ($shipment->error as $error) {
                     $orderNoteText .= substr($error, 0, 80) . '</br>';
                     array_push($messages, substr($error, 0, 80));
                 }
@@ -45,39 +45,48 @@ class Logistra_Robots_Consignment
         }
 
         /* Log order created */
-        if (property_exists($consignment_response, 'id') && property_exists($consignment_response, 'number')) {
+        if (property_exists($shipment->cargonizerShipment, 'id') && property_exists($shipment->cargonizerShipment, 'number')) {
             $orderNoteText .= "<b>Sendingsnummer</b>" . '</br>';
-            $orderNoteText .= $consignment_response->{'number'} . '</br>';
+            $orderNoteText .= $shipment->cargonizerShipment->{'number'} . '</br>';
             $orderNoteText .= '</br>';
-            if (property_exists($consignment_response, 'product') && property_exists($consignment_response->product, 'name')) {
-                array_push($messages, sprintf(__("Levering %s opprettet med %s"), $consignment_response->{'number'}, $consignment_response->product->name));
+            if ($shipment->cargonizerShipment->productName !== null) {
+                array_push($messages, sprintf(__("Levering %s opprettet med %s"), $shipment->cargonizerShipment->number, $shipment->cargonizerShipment->productName));
             } else {
-                array_push($messages, sprintf(__("Levering %s opprettet"), $consignment_response->{'number'}));
+                array_push($messages, sprintf(__("Levering %s opprettet"), $shipment->cargonizerShipment->number));
             }
         }
 
         /* Cost estimate */
-        if (property_exists($consignment_response, 'cost-estimate-gross') &&  $consignment_response->{'cost-estimate-gross'} != 0) {
-            $orderNoteText .= '<b>' . __('Estimert fraktkost:', 'logistra-robots') . '</b>' . '</br>';
-            $orderNoteText .= sprintf(__('Kr. %s eks. mva.', 'logistra-robots'), $consignment_response->{'cost-estimate-gross'}) . '</br>';
+        if ($shipment->cargonizerShipment->costGross !== null && $shipment->cargonizerShipment->costGross != 0) {
+            $orderNoteText .= '<b>' . __('Estimert fraktkost(Brutto):', 'logistra-robots') . '</b>' . '</br>';
+            $orderNoteText .= sprintf(__('Kr. %s eks/mva (Cargonizer brutto)', 'logistra-robots'), $shipment->cargonizerShipment->costGross) . '</br>';
+            if ($shipment->cargonizerShipment->costNet !== null && $shipment->cargonizerShipment->costNet != 0) {
+                $orderNoteText .= sprintf(__('Kr. %s eks/mva (Cargonizer netto)', 'logistra-robots'), $shipment->cargonizerShipment->costNet) . '</br>';
+            }
             $orderNoteText .= '</br>';
-            array_push($messages, sprintf(__("Estimert fraktkost: %s"), $consignment_response->{'cost-estimate-gross'}));
+            array_push($messages, sprintf(__("Estimert fraktkost: %s"), $shipment->cargonizerShipment->costGross));
+        }
+
+        if ($shipment->cargonizerShipment->emailLabel === true) {
+            $orderNoteText .= 'Etikett sent til kunde' . '</br>';
+            $orderNoteText .= '</br>';
+            array_push($messages, sprintf(__("Etikett sent til kunde")));
         }
 
         /* tracking-url */
-        if (property_exists($consignment_response, 'tracking-url')) {
+        if (property_exists($shipment->cargonizerShipment, 'trackingUrl')) {
             $orderNoteText .= '<b>' . __('Sporing:', 'logistra-robots') . '</b>' . '</br>';
-            $orderNoteText .= sprintf('<a href="%2$s" target="_blank">%1$s</a> ', __('Klikk for å spore pakken:', 'logistra-robots'), $consignment_response->{'tracking-url'}) . '</br>';
+            $orderNoteText .= sprintf('<a href="%2$s" target="_blank">%1$s</a> ', __('Klikk for å spore pakken:', 'logistra-robots'), $shipment->cargonizerShipment->trackingUrl) . '</br>';
             $orderNoteText .= '</br>';
             if ($args['orderId'] !== null) {
-                update_post_meta($args['orderId'], 'logistra-robots-tracking-url', $consignment_response->{'tracking-url'});
+                update_post_meta($args['orderId'], 'logistra-robots-tracking-url', $shipment->cargonizerShipment->trackingUrl);
             }
         }
 
         /* consignment-pdf */
-        if (property_exists($consignment_response, 'consignment-pdf')) {
+        if (property_exists($shipment->cargonizerShipment, 'consignmentPdf')) {
             $orderNoteText .= '<b>' . __('Etikett:', 'logistra-robots') . '</b>' . '</br>';
-            $orderNoteText .= sprintf('<a href="%2$s" target="_blank">%1$s</a> ', __('Klikk her for å laste ned:', 'logistra-robots'), $consignment_response->{'consignment-pdf'}) . '</br>';
+            $orderNoteText .= sprintf('<a href="%2$s" target="_blank">%1$s</a> ', __('Klikk her for å laste ned:', 'logistra-robots'), $shipment->cargonizerShipment->consignmentPdf) . '</br>';
             $orderNoteText .= '</br>';
         }
 
@@ -87,6 +96,13 @@ class Logistra_Robots_Consignment
                 $orderNoteText .= '<b>Nb!</b>' . '</br>';
                 $orderNoteText .= __('- Denne ordren har tidligere blitt sendt til Logistra Cargonizer.', 'logistra-robots') . '</br>';
             }
+        }
+        // Log who send the order
+        $user = wp_get_current_user();
+        if ($user) {
+            $orderNoteText .= '<b>' . __('Sendt av:', 'logistra-robots') . '</b>' . '</br>';
+            $orderNoteText .= sprintf('%2$s (%1$s)', $user->ID, $user->display_name) . '</br>';
+            $orderNoteText .= '</br>';
         }
 
         /* Order related actions */
@@ -154,7 +170,6 @@ class Logistra_Robots_Consignment
             require_once plugin_dir_path(dirname(__FILE__)) .
                 'includes/class-logistra-robots-options.php';
             $shipping_method_options = Logistra_Robots_Options::get_shipping_method_options($args['shippingMethod']);
-            $test = get_option('logistra-robots-fallback-freight-product', 'no');
             if (($shipping_method_options["productIdentifier"] === null || $shipping_method_options["transportAgreementId"] === null) && get_option('logistra-robots-fallback-freight-product', 'no') === "yes") {
                 $shipping_method_options = Logistra_Robots_Options::get_shipping_method_options("fallbackFreightProduct:0");
             }
@@ -243,7 +258,7 @@ class Logistra_Robots_Consignment
         }
 
         /* consignee */
-        if ($args['consignee'] !== null) {
+        if ($args['consignee'] !== null && count($args['consignee']) !== 0) {
             if ($args['consignee']['name'] !== null) {
                 $output['consignee']['name'] = $args['consignee']['name'];
             } else {
@@ -292,6 +307,10 @@ class Logistra_Robots_Consignment
 
         /* weight */
         if ($args['weight'] !== null) {
+            $weight_unit = get_option('woocommerce_weight_unit');
+            if ($weight_unit !== "kg") {
+                $args['weight'] = wc_get_weight($weight, "kg", $weight_unit);
+            }
             $output['weight'] = $args['weight'];
         } elseif (get_option('logistra-robots-static-weight-on-orders') === 'yes') {
             $output['weight'] = get_option('logistra-robots-static-weight-in-kg', 0);
@@ -342,18 +361,35 @@ class Logistra_Robots_Consignment
         } else if ($args["orderId"] !== null) {
             $output['carrierMessage'] = self::get_carrier_message_for_order($args["orderId"]);
         }
-        $test = get_option('logistra-robots-calculate-volume');
+
         /* Volume */
-        if ($args['length'] !== null && $args['height'] !== null && $args['width'] !== null && $args['volume'] === null) {
-            $output['dimensions'] = self::get_dimensions($args);
-        } else if ($args['length'] !== null && $args['height'] !== null && $args['width'] !== null && $args['volume'] !== null) {
-            $output['dimensions'] = array(
-                'length' => $args['length'],
-                'height' => $args['height'],
-                'width' => $args['width'],
-                'volume' => $args['volume'],
-            );
-        } else if ($args['orderId'] !== null && get_option('logistra-robots-calculate-volume') === "yes") {
+        if ($args["packages"] !== null) {
+            if (count($args["packages"]) >= 1) {
+                foreach ($args["packages"] as $key => $package) {
+                    if (!empty($package->_attributes->length) && !empty($package->_attributes->height) && !empty($package->_attributes->width)) {
+                        $dimensions = [
+                            "length" => intval($package->_attributes->length),
+                            "height" => intval($package->_attributes->height),
+                            "width" => intval($package->_attributes->width),
+                        ];
+                        if (!empty($package->_attributes->volume)) {
+                            array_merge($dimensions, [
+                                "volume" => intval($package->_attributes->volume),
+                            ]);
+                        }
+                        $dimension_result = self::get_dimensions($dimensions);
+                        $output["packages"][$key]->_attributes->length = $dimension_result["length"];
+                        $output["packages"][$key]->_attributes->height = $dimension_result["height"];
+                        $output["packages"][$key]->_attributes->width = $dimension_result["width"];
+                        if (isset($dimension_result["volume"])) {
+                            $output["packages"][$key]->_attributes->volume = $dimension_result["volume"];
+                        } else {
+                            unset($output["packages"][$key]->_attributes->volume);
+                        }
+                    }
+                }
+            }
+        } else if ($args['orderId']) {
             $output['dimensions'] = self::get_dimensions_from_order($args['orderId']);
         }
 
@@ -388,6 +424,11 @@ class Logistra_Robots_Consignment
         /* printerInterval */
         if ($args['printerInterval'] !== null && $args['printTime'] !== null) {
             $output['printTime'] = self::get_print_time($args['printerInterval'], $args['printTime']);
+        } else if ($args['printerInterval'] !== null) {
+            if ($args['printerInterval'] === "time") {
+                throw new Exception("Cannot set printerInterval time without a printTime");
+            }
+            $output['printTime'] = self::get_print_time($args['printerInterval'], null);
         } else if (!array_key_exists("printTime", $output)) {
             $printerInterval = get_option('logistra-robots-printer-interval', null);
             $printTime = get_option('logistra-robots-printer-interval-time', null);
@@ -396,7 +437,12 @@ class Logistra_Robots_Consignment
 
         /* transferTime */
         if ($args['transferInterval'] !== null && $args['transferTime'] !== null) {
-            $output['transferTime'] = self::get_print_time($args['transferInterval'], $args['transferTime'], $output['printTime']);
+            $output['transferTime'] = self::get_transfer_time($args['transferInterval'], $args['transferTime'], $output['printTime']);
+        } else if ($args['transferInterval'] !== null) {
+            if ($args['transferInterval'] === "time") {
+                throw new Exception("Cannot set transferInterval time without a transferTime");
+            }
+            $output['transferTime'] = self::get_transfer_time($args['transferInterval'], null, null);
         } else if (!array_key_exists("transferTime", $output)) {
             $transferInterval = get_option('logistra-robots-selected-transfer-method', null);
             $transferTime = get_option('logistra-robots-selected-transfer-time', null);
@@ -416,8 +462,9 @@ class Logistra_Robots_Consignment
         if (!empty($output["transportProductIdentifier"])) {
             require_once plugin_dir_path(dirname(__FILE__)) .
                 'includes/class-logistra-robots-options.php';
+            // TODO CONVERT TO OBJECT
             $transportAgreement = Logistra_Robots_Options::get_transport_agreement_for_shipping_method($output["transportProductIdentifier"]);
-            $carrier = $transportAgreement["ta_carrier"]["identifier"];
+            $carrier = $transportAgreement->ta_carrier->identifier;
             // Maybe get from order
             if ($args["orderId"] !== null) {
                 $order_pickuppoint = get_post_meta($args["orderId"], '_shipping_service_partner', true);
@@ -435,7 +482,7 @@ class Logistra_Robots_Consignment
                 $output["servicePartner"] = self::get_pickupoint($args['pickuppoint'], $carrier,  $country_pickuppoint, $postcode_pickuppoint);
             }
             // fallback
-            if ($transportAgreement["requires_service_partner"] && !array_key_exists("servicePartner", $output)) {
+            if ($transportAgreement->requires_service_partner && !array_key_exists("servicePartner", $output)) {
                 $postcode_pickuppoint = $args['postcode'] ? $args['postcode'] : $output["consignee"]["postcode"];
                 $country_pickuppoint =  $args['country'] ? $args['country'] : $output["consignee"]["country"];
                 $output["servicePartner"] = self::get_pickupoint($args['pickuppoint'], $carrier, $country_pickuppoint, $postcode_pickuppoint);
@@ -520,7 +567,7 @@ class Logistra_Robots_Consignment
     public static function create_json_consignment($args)
     {
         $args = wp_parse_args($args, [
-            "packages" => 1,
+            "packages" => null,
             "email_label" => false,
             "services" => array(),
             "print" => false,
@@ -550,9 +597,9 @@ class Logistra_Robots_Consignment
 
         // Verfication
         if ($args['verification'] === "yes") {
-            if (empty($args['printerDefault'])) {
-                throw new Exception('Fant ingen printer definert for oppdraget. Standard printer kan defineres i Woocommerce -> Innstillinger -> Logistra');
-            }
+            // if (empty($args['printerDefault'])) {
+            //     throw new Exception('Fant ingen printer definert for oppdraget. Standard printer kan defineres i Woocommerce -> Innstillinger -> Logistra');
+            // }
             if (empty($args['transportAgreementId'])) {
                 throw new Exception('Fant ingen transport avtale id');
             }
@@ -609,16 +656,7 @@ class Logistra_Robots_Consignment
                         "consignee" => $args['consignee'],
                     ),
                     "items"      => array(
-                        array(
-                            "item" => array(
-                                "_attributes" => array(
-                                    "amount"      => $args['packages'],
-                                    "description" => substr($args['transportDescription'], 0, 200),
-                                    "type"        => "PK",
-                                    "weight"      => $args['weight'],
-                                ),
-                            )
-                        ),
+                        "item" => array() // will be added to below
                     ),
                     "messages" => array(),
                     "references" => array(),
@@ -658,10 +696,25 @@ class Logistra_Robots_Consignment
             $consignmentArray["consignment"][0]->references["consignor"] = $order->get_order_number();
             $consignmentArray["consignment"][0]->references["consignee"] = "Ordre nr: " . $order->get_order_number();
         }
-
-        if ($args['dimensions'] !== null) {
-            $consignmentArray["consignment"][0]->items[0]["item"]["_attributes"] = array_merge($consignmentArray["consignment"][0]->items[0]["item"]["_attributes"], $args['dimensions']);
+        if ($args["packages"] !== null && count($args["packages"]) > 0) {
+            foreach ($args["packages"] as $package) {
+                array_push($consignmentArray["consignment"][0]->items["item"], $package);
+            }
+        } else {
+            // default package
+            array_push($consignmentArray["consignment"][0]->items["item"],  (object) array(
+                "_attributes" => array(
+                    "amount"      => 1,
+                    "description" => substr($args['transportDescription'], 0, 200),
+                    "type"        => "PK",
+                    "weight"      => $args['weight'],
+                ),
+            ));
+            if ($args['dimensions'] !== null) {
+                $consignmentArray["consignment"][0]->items["item"][0]->_attributes = array_merge($consignmentArray["consignment"][0]->items["item"][0]->_attributes, $args['dimensions']);
+            }
         }
+
         if ($args['returnAddress'] !== null) {
             $consignmentArray["consignment"][0]->parts["return_address"] = $args['returnAddress'];
         }
@@ -770,9 +823,10 @@ class Logistra_Robots_Consignment
         if (strlen($country) === 0) {
             $country = "NO";
         }
+        $address1 = esc_html(!empty($order->get_shipping_address_1()) ? $order->get_shipping_address_1() : $order->get_billing_address_1());
         return array(
             "name"     => apply_filters('logistra_robots_parts_cosignee_name', self::get_name_for_order($orderId)),
-            "address1" => esc_html(!empty($order->get_shipping_address_1()) ? $order->get_shipping_address_1() : $order->get_billing_address_1()),
+            "address1" => apply_filters('logistra_robots_parts_cosignee_address1', $address1, $orderId),
             "country"  => apply_filters('logistra_robots_parts_cosignee_country', $country, $orderId),
             "postcode" => !empty($order->get_shipping_postcode()) ? $order->get_shipping_postcode() : $order->get_billing_postcode(),
             "city"     => !empty($order->get_shipping_city()) ? $order->get_shipping_city() : $order->get_billing_city(),
@@ -996,38 +1050,52 @@ class Logistra_Robots_Consignment
                     }
                 }
             }
+            if (get_option('logistra-robots-calculate-dimensions') !== "yes") {
+                unset($values["length"]);
+                unset($values["width"]);
+                unset($values["height"]);
+            }
+            if (get_option('logistra-robots-calculate-volume') !== "yes") {
+                unset($values["volume"]);
+            }
             // TODO Box / package volume calculator
             // $values["box_volume"] = $max_dimensions["length"] * $max_dimensions["width"] * $max_dimensions["height"];
-            $volume_unit = get_option('woocommerce_dimension_unit');
-            // ensures we have cm
-            if ($volume_unit !== "cm") {
-                $values["volume"] = wc_get_dimension($values["volume"], "cm", $volume_unit);
-            }
-            // Logistra must be dm3 so we need to convert it
-            $values["volume"] = $values["volume"] * 0.001;
-            $values["volume"] = $values["volume"] > 0 ? round($values["volume"], 3, PHP_ROUND_HALF_DOWN) : 0;
-            return $values;
+            return self::get_dimensions($values);
         }
     }
+
     private static function get_dimensions($args)
     {
-        $array = array();
+        $dimenson_unit = get_option('woocommerce_dimension_unit');
         if ($args['length'] && $args['height'] && $args['width']) {
-            $array["length"] = strval($args['length']);
-            $array["height"] = strval($args['height']);
-            $array["width"] = strval($args['width']);
-
-            $volume = $args['length'] * $args['height'] * $args['width'];
-            $volume_unit = get_option('woocommerce_dimension_unit');
-            // ensures we have cm
-            if ($volume_unit !== "cm") {
-                $volume = wc_get_dimension($volume, "cm", $volume_unit);
+            if (empty($args['volume'] && get_option('logistra-robots-calculate-volume') === "yes")) {
+                $args['volume'] = $args['length'] * $args['height'] * $args['width'];
             }
-            // Logistra must be dm3 so we need to convert it
-            $volume = $volume * 0.001;
-            $array["volume"] = strval($volume);
+            // ensures we have cm
+            if ($dimenson_unit !== "cm") {
+                $args["length"] = wc_get_dimension($args["length"], "cm", $dimenson_unit);
+                $args["height"] = wc_get_dimension($args["height"], "cm", $dimenson_unit);
+                $args["width"] = wc_get_dimension($args["width"], "cm", $dimenson_unit);
+            }
+
+            $args["length"] = strval($args["length"]);
+            $args["height"] = strval($args["height"]);
+            $args["width"] = strval($args["width"]);
         }
-        return $array;
+        if ($args["volume"]) {
+            if (get_option('logistra-robots-calculate-volume') === "yes") {
+                // Logistra volume must be dm3 so we need to convert it
+                if ($dimenson_unit !== "cm") {
+                    $args["volume"] = wc_get_dimension($args['volume'], "cm", $dimenson_unit);
+                }
+                $args["volume"] = $args["volume"] * 0.001;
+                $args["volume"] = $args["volume"] > 0 ? round($args["volume"], 3, PHP_ROUND_HALF_DOWN) : 0;
+                $args["volume"] = strval($args["volume"]);
+            } else {
+                unset($args["volume"]);
+            }
+        }
+        return $args;
     }
 
     private static function get_transport_description_from_order($orderId)

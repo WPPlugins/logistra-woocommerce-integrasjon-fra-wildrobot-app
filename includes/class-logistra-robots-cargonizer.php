@@ -3,7 +3,7 @@
 class Logistra_Robots_Cargonizer
 {
     private static $logistra_cargonizer_url_prod = "https://cargonizer.no"; // todo: Fix for prod
-    private static $logistra_cargonizer_url_docker = "https://cargonizer.no"; // Use ngrok if you are running the server on localhost
+    private static $logistra_cargonizer_url_docker = "https://sandbox.cargonizer.no"; // Use ngrok if you are running the server on localhost
     private static $logistra_cargonizer_url_test = "https://sandbox.cargonizer.no";
     private static $endpoint_service_partner = '/service_partners.xml';
     private static $endpoint_consignments = '/consignments.xml';
@@ -46,7 +46,7 @@ class Logistra_Robots_Cargonizer
 
     public static function get_service_partners($country, $postcode, $carrier)
     {
-        $transient_name = 'logistra-robots-service-partners-' . $country . '-' . $postcode . '-' . $carrier;
+        $transient_name = $country . '-' . $postcode . '-' . $carrier . '-logistra-robots';
         $transient = get_transient($transient_name);
         if (false === $transient || (array_key_exists('servicePartners', $transient) && $transient["servicePartners"] === null)) {
             $api_key = get_option('logistra-robots-apikey', null);

@@ -28,7 +28,7 @@ function logistra_robots_shipping_method_init()
             {
                 $this->id                       = 'logistra_robots_shipping_method';
                 $this->instance_id              = absint($instance_id);
-                $this->method_title             = __('Vekt og gratisgrense (Logistra Wildrobot)', 'logistra_robots');
+                $this->method_title             = __('Wildrobot fraktmetode (Logistra Cargonizer)', 'logistra_robots');
                 $this->method_description       = __('Lag fraktmetoder med parametre for vekt, gratis frakt og estimert kost.', 'logistra_robots'); // 
                 // $this->enabled                  = "yes"; // This can be added as an setting but for this example its forced enabled
 
@@ -60,6 +60,7 @@ function logistra_robots_shipping_method_init()
                 $this->weight_controlled        = $this->get_option('weight_controlled');
                 $this->from_weight        = $this->get_option('from_weight');
                 $this->too_weight        = $this->get_option('too_weight');
+                $this->weight_free_treshhold        = $this->get_option('weight_free_treshhold');
                 $this->free_treshhold        = $this->get_option('free_treshhold');
                 $this->free_value        = $this->get_option('free_value');
                 $this->max_value_treshhold        = $this->get_option('max_value_treshhold');
@@ -154,7 +155,7 @@ function logistra_robots_shipping_method_init()
                                 'includes/class-logistra-robots-options.php';
 
                             $shipping_method_options = Logistra_Robots_Options::get_shipping_method_options($rate["id"]);
-                            if (!array_key_exists("transportAgreement", $shipping_method_options) || !array_key_exists("productIdentifier", $shipping_method_options)) {
+                            if (!array_key_exists("transportAgreement", $shipping_method_options) || !array_key_exists("productIdentifier", $shipping_method_options) || !$shipping_method_options["transportAgreement"]->ta_id) {
                                 if ($this->estimate_freight_cost_required === "yes") {
                                     $valid = false;
                                 }
@@ -173,11 +174,11 @@ function logistra_robots_shipping_method_init()
 
                             $consignments = new SimpleXMLElement('<?xml version="1.0" encoding="UTF-8"?><consignments></consignments>', null, false);
                             $consignment = $consignments->addChild('consignment');
-                            $consignment->addAttribute("transport_agreement", $shipping_method_options["transportAgreement"]["ta_id"]);
+                            $consignment->addAttribute("transport_agreement", $shipping_method_options["transportAgreement"]->ta_id);
                             $product = $consignment->addChild('product', $shipping_method_options["productIdentifier"]);
                             $parts = $consignment->addChild('parts');
 
-                            if ($shipping_method_options["transportAgreement"]["requires_service_partner"] === true) {
+                            if ($shipping_method_options["transportAgreement"]->requires_service_partner === true) {
                                 $servicePartnersObject = Logistra_Robots_Cargonizer::get_service_partners(
                                     $country,
                                     $postcode,
@@ -257,7 +258,16 @@ function logistra_robots_shipping_method_init()
                             };
                         }
                     }
-
+                    $weight_free_treshhold = intval($this->weight_free_treshhold);
+                    if ($weight_free_treshhold  > 0) {
+                        if ($this->debug === "yes") {
+                            $logger->info("Vekt: " . $weight . " Vektfrigrense: " . $weight_free_treshhold, $context);
+                        };
+                        if ($weight < $weight_free_treshhold) {
+                            $rate['cost'] = 0;
+                            $rate['label'] = $rate['label'] . ' ' . apply_filters('logistra_robots_free_label_title_extended', __('(Gratis)', 'logistra-robots'));
+                        }
+                    }
                     if ($this->free_treshhold === "yes") {
                         $notice = get_option('logistra-robots-free-freight-notice', null) === "yes";
                         $almost_value = get_option('logistra-robots-free-freight-almost-value', 0);
@@ -372,10 +382,10 @@ function logistra_robots_shipping_method_init()
             {
                 return array(
                     'title' => array(
-                        'title' => __('Title', 'logistra-robots'),
+                        'title' => __('Tittel', 'logistra-robots'),
                         'type' => 'text',
-                        'description' => __('Navnet på fraktmetoden som kunden ser i kassen.', 'logistra-robots'),
-                        'default' => __('Vekt og gratisgrense fraktmetode (endre tittel) ', 'logistra-robots')
+                        'description' => __('Dette er hva kunden ser i utsjekkingsprosessen.', 'logistra-robots'),
+                        'default' => __('Wildrobot fraktmetode (husk å endre tittel).', 'logistra-robots')
                     ),
                     // 'description' => array(
                     //     'title' => __('Description', 'logistra-robots'),
@@ -384,17 +394,17 @@ function logistra_robots_shipping_method_init()
                     //     'default' => __("...", 'logistra-robots')
                     // ),
                     'tax_status' => array(
-                        'title'                 => __('MVA', 'logistra-robots'),
+                        'title'                 => __('Merverdiavgift (MVA)', 'logistra-robots'),
                         'type'                  => 'select',
                         'class'                 => 'wc-enhanced-select',
                         'default'               => 'taxable',
                         'options'               => array(
-                            'taxable'               => __('Avgift', 'logistra-robots'),
-                            'none'                  => _x('Ikke-avgift', 'Tax status', 'logistra-robots')
+                            'taxable'               => __('Fraktpris angitt inkl. mva.', 'logistra-robots'),
+                            'none'                  => _x('Fraktpris angitt eks. mva', 'Tax status', 'logistra-robots')
                         )
                     ),
                     'cost' => array(
-                        'title'                 => __('Kostnad', 'logistra-robots'),
+                        'title'                 => __('Fraktpris', 'logistra-robots'),
                         'type'                  => 'number',
                         'placeholder'           => '',
                         'description'           => "Pris for fraktmetoden.",
@@ -402,12 +412,12 @@ function logistra_robots_shipping_method_init()
                         'desc_tip'              => true
                     ),
                     'weight_controlled' => array(
-                        'title'                 => __('Vekt styrt', 'logistra-robots'),
+                        'title'                 => __('Vektstyrt', 'logistra-robots'),
                         'type'                  => 'checkbox',
                         'class'                 => '',
                         'css'                   => 'width: 16px; paddding-top: 10px;',
                         'placeholder'           => '',
-                        'label'                 => __('Skal frakmetoden styres av vekt på ordren?', 'logistra-robots'),
+                        'label'                 => __('Hvis valgt, vises fraktmetoden kun for ordrer hvor samlet vekt er innenfor angitt vekt-intervall. Dette krever at du har angitt vekt på dine produkter i nettbutikken.', 'logistra-robots'),
                         // 'description'           => __('Skal frakmetoden styres av vekt på ordren?', 'logistra-robots'),
                         'default'               => 'no',
                         'desc_tip'              => false,
@@ -415,28 +425,36 @@ function logistra_robots_shipping_method_init()
                         'disabled'              => false,
                     ),
                     'from_weight' => array(
-                        'title'                 => __('Fra vekt', 'logistra-robots'),
+                        'title'                 => __('Fra vekt(' . get_option('woocommerce_weight_unit') . ')', 'logistra-robots'),
                         'type'                  => 'number',
                         'placeholder'           => '',
-                        'description'           => 'Fra vekt er inklusiv. Skriver du 1, vil den altså gjelde for et produkt på akkurat 1 kg. Vekt styrt må være aktivert.',
+                        'description'           => 'Fra vekt er inklusiv. Skriver du 1, vil den altså gjelde for et produkt på akkurat 1 ' . get_option('woocommerce_weight_unit') . '. Vekt styrt må være aktivert.',
                         'default'               => '0',
                         'desc_tip'              => true
                     ),
                     'too_weight' => array(
-                        'title'                 => __('Til vekt', 'logistra-robots'),
+                        'title'                 => __('Til vekt (' . get_option('woocommerce_weight_unit') . ')', 'logistra-robots'),
                         'type'                  => 'number',
                         'placeholder'           => '',
-                        'description'           => "Til vekt er eksklusiv. Skriver du 2, vil den gjelde opp til 2 og IKKE for et produkt på akkurat 2 kg. Vekt styrt må være aktivert.",
+                        'description'           => "Til vekt er eksklusiv. Skriver du 2, vil den gjelde opp til 2 og IKKE for et produkt på akkurat 2 " . get_option('woocommerce_weight_unit') . ". Vekt styrt må være aktivert.",
+                        'default'               => '0',
+                        'desc_tip'              => true
+                    ),
+                    'weight_free_treshhold' => array(
+                        'title'                 => __('Fraktfri levering under vekt (' . get_option('woocommerce_weight_unit') . ')', 'logistra-robots'),
+                        'type'                  => 'number',
+                        'placeholder'           => '',
+                        'description'           => '0 verdi her vil deaktivere dette valget. Dersom vekten er under dette tallet vil kostnaden på ordren gå til 0. Oppgis i nettbutikkens vektenhet(' . get_option('woocommerce_weight_unit') . ').',
                         'default'               => '0',
                         'desc_tip'              => true
                     ),
                     'free_treshhold' => array(
-                        'title'                 => __('Gratis frakt terskel', 'logistra-robots'),
+                        'title'                 => __('Fraktfri levering over orderverdi', 'logistra-robots'),
                         'type'                  => 'checkbox',
                         'class'                 => '',
                         'css'                   => 'width: 16px; paddding-top: 10px;',
                         'placeholder'           => '',
-                        'label'                 => __('Skal kosten på frakten gå til 0 ved gitt ordre verdi?', 'logistra-robots'),
+                        'label'                 => __('Hvis valgt, vil pakken sendes fraktfritt om ordren overstiger angitt ordreverdi. Sett verdi i neste felt.', 'logistra-robots'),
                         'description'           => __('Inkludert MVA dersom du har valgt avgift på frakt. Eksludert MVA dersom du har ikke-avgift.', 'logistra-robots'),
                         'default'               => 'no',
                         'desc_tip'              => true,
@@ -444,7 +462,7 @@ function logistra_robots_shipping_method_init()
                         'disabled'              => false,
                     ),
                     'free_value' => array(
-                        'title'                 => __('Gratis frakt terskel verdi på ordre', 'logistra-robots'),
+                        'title'                 => __('Fraktfritt levert om ordren overstiger (' . get_option('woocommerce_currency') . ')', 'logistra-robots'),
                         'type'                  => 'number',
                         'placeholder'           => '',
                         'description'           => "Dersom verdien av ordren blir lik eller over dette tallet vil kostnaden på ordren gå til 0.",
@@ -452,12 +470,12 @@ function logistra_robots_shipping_method_init()
                         'desc_tip'              => true
                     ),
                     'max_value_treshhold' => array(
-                        'title'                 => __('Skjul for kostbare ordre?', 'logistra-robots'),
+                        'title'                 => __('Skjul fraktmetode', 'logistra-robots'),
                         'type'                  => 'checkbox',
                         'class'                 => '',
                         'css'                   => 'width: 16px; paddding-top: 10px;',
                         'placeholder'           => '',
-                        'label'                 => __('Skjuler frakmetoden dersom verdien av ordren overstiger. Angi verdi i neste felt.', 'logistra-robots'),
+                        'label'                 => __('Hvis valgt, skjules fraktmetoden dersom verdien av ordren overstiger angitt beløp.', 'logistra-robots'),
                         'description'           => __('Noen transportprodukter som f eks "Pakke i postkassen", "Pose på døren",  "Mypack Home Small" eller "helthjem" er ikke beregenet for kostbare forsendelser. Med denne instillingen kan du skjule fraktmetoden for ordre over hvis verdi.', 'logistra-robots'),
                         'default'               => 'no',
                         'desc_tip'              => true,
@@ -465,7 +483,7 @@ function logistra_robots_shipping_method_init()
                         'disabled'              => false,
                     ),
                     'max_value' => array(
-                        'title'                 => __('Kostbar ordre verdi terksel', 'logistra-robots'),
+                        'title'                 => __('Skjul fraktmetoden om ordren overstiger (' . get_option('woocommerce_currency') . ')', 'logistra-robots'),
                         'type'                  => 'number',
                         'placeholder'           => '',
                         'description'           => "Dersom verdien av ordren blir over dette tallet vil ikke fraktmetoden bli tilgjengelig for kunde.",
@@ -473,12 +491,12 @@ function logistra_robots_shipping_method_init()
                         'desc_tip'              => true
                     ),
                     'coupon_free_freight' => array(
-                        'title'                 => __('Gratis frakt dersom kupong med gratis frakt legges til av kunde.', 'logistra-robots'),
+                        'title'                 => __('Mulighet for kupong', 'logistra-robots'),
                         'type'                  => 'checkbox',
                         'class'                 => '',
                         'css'                   => 'width: 16px; paddding-top: 10px;',
                         'placeholder'           => '',
-                        'label'                 => __('Gratis ved gratis frakt kupong?', 'logistra-robots'),
+                        'label'                 => __('Hvis valgt, leveres ordren fraktfritt dersom kupong med gratis frakt legges til av kunden.', 'logistra-robots'),
                         // 'description'           => __('', 'logistra-robots'),
                         'default'               => 'no',
                         'desc_tip'              => true,
@@ -486,12 +504,12 @@ function logistra_robots_shipping_method_init()
                         'disabled'              => false,
                     ),
                     'estimate_freight_cost' => array(
-                        'title'                 => __('Estimer kostnad: Aktiver', 'logistra-robots'),
+                        'title'                 => __('Benytt reel estimert kostnad', 'logistra-robots'),
                         'type'                  => 'checkbox',
                         'class'                 => '',
                         'css'                   => 'width: 16px; paddding-top: 10px;',
                         'placeholder'           => '',
-                        'label'                 => __('Kalkuler kostnad på fraktmetoden i handlekurven til kunden med API-kall for estimert kostnad til levaransen. Estimert kostnad er basert på destinasjon til kunde, leveranse fraktmetoden er koblet til og vekten av handlekurven. Kundens valgt utleveringssted blir IKKE tatt med i beregningen, den vil kalkulere på nærmste. (Denne funksjonaliteten kan påvirke hurtighet i nettbutikken.)', 'logistra-robots'),
+                        'label'                 => __('Hvis valgt benyttes reele fraktkostnader på fraktmetoden. Dette krever at transportøren støtter estimerte fraktpriser basert på mottakers postnummer og vekt og evt. volum. Kontakt gjerne Logistra om du er usikkert på noe i denne sammenheng. Merk. ved bruk av fraktmetoder som tilbyr alternative hentesteder så beregnes ikke pris på alternativt hentested, prisen beregnes ut fra orginalt hentested (det nærmeste mottakers adresse). Denne funksjonaliteten kan påvirke hastigheten på nettbutikken din da den krever potensielt mange eksterne forespørsler.', 'logistra-robots'),
                         'description'           => __('Krever at fraktmetoden er relatert til en leveranse i Logistra instillinger. Gjør et API-kall til Logistra når kunden legger til varer for å prøve å få en estimert pris på leveransen som puttes inn i kostnaden til fraktmetoden.', 'logistra-robots'),
                         'default'               => 'no',
                         'desc_tip'              => true,
@@ -512,7 +530,7 @@ function logistra_robots_shipping_method_init()
                         'disabled'              => false,
                     ),
                     'estimate_freight_cost_fixed' => array(
-                        'title'                 => __('Estimer kostnad: Fast påslag på estimatet', 'logistra-robots'),
+                        'title'                 => __('Estimer kostnad: Fast påslag på estimatet angitt i ' . get_option('woocommerce_currency'), 'logistra-robots'),
                         'type'                  => 'number',
                         'placeholder'           => '',
                         // 'description'           => "",
@@ -520,7 +538,7 @@ function logistra_robots_shipping_method_init()
                         'desc_tip'              => true
                     ),
                     'estimate_freight_cost_percentage' => array(
-                        'title'                 => __('Estimer kostnad: % påslag på estimatet', 'logistra-robots'),
+                        'title'                 => __('Estimer kostnad: Fast påslag på estimatet angitt i prosent', 'logistra-robots'),
                         'type'                  => 'number',
                         'placeholder'           => '',
                         // 'description'           => "Legger et påslag på estimatet til fraktkostnaden",
@@ -528,7 +546,7 @@ function logistra_robots_shipping_method_init()
                         'desc_tip'              => true
                     ),
                     'estimate_freight_cost_rouding' => array(
-                        'title'                 => __('Estimer kostnad: Opprund estimat', 'logistra-robots'),
+                        'title'                 => __('Estimer kostnad: Avrund estimat', 'logistra-robots'),
                         'type'                  => 'checkbox',
                         'class'                 => '',
                         'css'                   => 'width: 16px; paddding-top: 10px;',
@@ -546,7 +564,7 @@ function logistra_robots_shipping_method_init()
                         'class'                 => '',
                         'css'                   => 'width: 16px; paddding-top: 10px;',
                         'placeholder'           => '',
-                        'label'                 => __('Vil sende inn kalkulert volum av alle produktene for å få estimert pris. (obs. bruker kun volum fra produkter hvor den finner lengde, bredde, høyde. Volumpriser kan være ganske forskjellige ifra vektpriser).', 'logistra-robots'),
+                        'label'                 => __('Vil sende inn kalkulert volum av alle produkter i handlekurven for å få estimert pris. (OBS. bruker kun volum fra produkter hvor det er angitt lengde, bredde, høyde. Merk at det er pakiningsstørrelse det tas hensyn til i fraktsammenheng. Om flere produkter sendes i en annen eske, er denne eskens størrelse som er den korrekte å benytte i fraktsammenheng, men Woocommerce har ingen egne register for å kunne anngi slike esker. Du bør derfor ta høyde for at denne beregningen i enkelte tilfeller vil være feil om flere produkter sendes i samme eske. Les mer om fraktbegregningsvekt på transportøren sin hjemmesider om du er usikker på noe i denne sammenheng. ', 'logistra-robots'),
                         // 'description'           => __('', 'logistra-robots'),
                         'default'               => 'no',
                         'desc_tip'              => true,

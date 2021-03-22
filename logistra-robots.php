@@ -16,7 +16,7 @@
  * Plugin Name:       Freight Integration for Woocommerce & Logistra Cargonizer by WildRobot
  * Plugin URI:        https://www.wildrobot.app/cargonizer
  * Description:       Integration between WooCommerce and Logistra Cargonizer - Freight administration made easy!
- * Version:           3.6.2
+ * Version:           4.0.6
  * Author:            Robertosnap
  * Author URI:        https://www.wildrobot.app
  * License:           GPL-2.0+
@@ -39,7 +39,7 @@ if (!defined('WPINC')) {
  * Start at version 1.0.0 and use SemVer - https://semver.org
  * Rename this for your plugin and update it as you release new versions.
  */
-define('LOGISTRA_ROBOTS_PLUGIN_VERSION', '3.6.2');
+define('LOGISTRA_ROBOTS_PLUGIN_VERSION', '4.0.6');
 
 
 /**
@@ -128,16 +128,40 @@ function run_logistra_robots()
 	}
 
 	// Update version and maybe migrate user from version 1 to 2
-	// var_dump(get_option('logistra-robots-transport-agreements-hash', '1'));
-	if (get_option('logistra-robots-current-version') === false) {
-		update_option('logistra-robots-current-version', LOGISTRA_ROBOTS_PLUGIN_VERSION);
-		$proof_of_version_1 = get_option('logistra-robots-transport-agreements-hash');
-		if ($proof_of_version_1 !== false) {
-			$token_now_as_username =  get_option('logistra-robots-token');
-			if ($token_now_as_username !== false) {
-				update_option('logistra-robots-wildrobot-username', $token_now_as_username);
-				delete_option('logistra-robots-transport-agreements-hash');
-			}
+	// if (get_option('logistra-robots-current-version') === false) {
+	// 	update_option('logistra-robots-current-version', LOGISTRA_ROBOTS_PLUGIN_VERSION);
+	// 	$proof_of_version_1 = get_option('logistra-robots-transport-agreements-hash');
+	// 	if ($proof_of_version_1 !== false) {
+	// 		$token_now_as_username =  get_option('logistra-robots-token');
+	// 		if ($token_now_as_username !== false) {
+	// 			update_option('logistra-robots-wildrobot-username', $token_now_as_username);
+	// 			delete_option('logistra-robots-transport-agreements-hash');
+	// 		}
+	// 	}
+	// }
+
+	// Update version to 4
+	$migrations = get_option('logistra-robots-migrations', []);
+	if (!in_array("v4_0_0_frontend", $migrations)) {
+		add_action('admin_notices', function () {
+			$class = 'notice notice-warning';
+			$message = __('Oppgradert til versjon 4. Du må gå igjennom fraktinstillingene dine og oppdatere transportavtaler.', 'logistra-robots');
+			$url = admin_url("admin.php?page=wc-settings&tab=logistra_robots_tab");
+			$link_text = __('Trykk her. ', 'logistra-robots');
+			printf('<div class="%1$s"><p>%2$s <a href="%3$s">%4$s</a></p></div>', esc_attr($class), esc_html($message), esc_url($url), esc_html($link_text));
+		});
+		if (!in_array("v4_0_0_backend", $migrations)) {
+			$modules = json_decode(get_option('logistra-robots-modules', wp_json_encode([])));
+			update_option('logistra-robots-modules', $modules);
+			$customerReturnMethods = json_decode(get_option('logistra-robots-customer-return-methods'), wp_json_encode([]));
+			update_option('logistra-robots-customer-return-methods', $customerReturnMethods);
+			$printers = json_decode(get_option('logistra-robots-printers', wp_json_encode([])));
+			update_option('logistra-robots-printers', $printers);
+			delete_option(
+				'logistra-robots-transport-agreements'
+			);
+			array_push($migrations, "v4_0_0_backend");
+			update_option("logistra-robots-migrations", $migrations);
 		}
 	}
 

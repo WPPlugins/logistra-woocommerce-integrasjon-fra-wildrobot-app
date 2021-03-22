@@ -1,18 +1,18 @@
 === Freight Integration for Woocommerce & Logistra Cargonizer by WildRobot  ===
 Contributors: robertosnap
-Donate link: https://wildrobot.app/logistra
+Donate link: https://wildrobot.app
 Tags: Cargonizer, Logistra, WildRobot, Frakt, Fraktguide, Bring, Postnord, Posten, helthjem, DHL Express, Schenker, Nor Lines, Ramberg Transport, Toten Transport
 Requires at least: 5.1
-Tested up to: 5.5.1
+Tested up to: 5.6.2
 Stable tag: 5.3
 WC requires at least: 3.0.0
-WC tested up to: 4.5.2
+WC tested up to: 5.0.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
 Logistra Cargonizer integration for Woocommerce. Freigt administration and print shipping labels from Woocommerce. Requires API key from Logistra that you can get here: https://logistra.no/
 
-[DOCUMENTATION](https://www.wildrobot.app/cargonizer)
+[DOCUMENTATION](https://www.wildrobot.app)
 
 == Description ==
 
@@ -25,14 +25,19 @@ Features
 * Pick from 85 transporters, among Bring, Postnord, HeltHjem, DHL etc.
 * Direct from Woocommerce to Printer.
 * Let customer choose pickup point.
-* Shipping method with free delivery and weight control.
+* Custom shipping method with free delivery, weight control and freight estimation with price surcharge.
 * Support delivery to organizations.
 * Schedule label prints.
 * Schedule data transfers to transporters.
-* Return order management.
-* Set weight on orders.
-* Custom overrides on orders.
+* Set specific printers and print intervals for individual freight methods.
+* Automatically create return labels.
+* Create return freight from order management.
+* Print picklist on printer with [WooCommerce PDF Invoices & Packing Slips](https://nb.wordpress.org/plugins/woocommerce-pdf-invoices-packing-slips/)
+* Override orders that require special handling.
 * Bulk send orders.
+* Bulk print orders.
+* +++
+
 
 == Installation ==
 
@@ -43,6 +48,41 @@ Features
 1. Start sending orders from Woocommerce to Logistra either from Orders list (rememver to show actions) or from within the edit-order screen.
 
 == Changelog ==
+
+= 4.0.6 =
+* FIX Show freight method units on Wildrobot freight method.
+* NEW Possibility too sett free freight if weight is under certain value.
+
+= 4.0.5-beta =
+* FIX Resetting Wildrobot api key
+
+= 4.0.4-beta =
+* ADDED Not sending package dimensions by default. New setting in general settings to turn on/off sending dimesions (width, heigh, lengt) to Cargonizer.
+* ADDED Shows Cargonizer NET estimate in order notes.
+
+
+= 4.0.3-beta =
+* FIX Not modifying packing slips when picklist not activated.
+
+= 4.0.2-beta =
+
+* FIX Printer settings errors
+* FIX Error with override dimensions
+
+= 4.0.1-beta =
+
+* Fix apikey display.
+
+= 4.0.0-beta =
+* BREAKING changes in this update. Will require a migration script to run. Backup your data before upgrading.
+* Added filter for email tracking URL apply_filters("logistra-robots-freight-track-email-field", $tracking_field, $fields, $sent_to_admin, $order)
+* CHANGED Overide freight  now calculates from your woocommerce base dimesion unit and converts this to Logistra dimension unit.
+* ADDED Overide freight possibility to add multiple collies, with their own measurements.
+* CHANGED Billing interface.
+* ADDED Billing possility to add custom montly limit.
+* ADDED Billing possibility to change card.
+* PERFORMANCE Multiple performance enhancements.
+* ADDED New pickuppoint select in checkout. Better compatabilties with themes and can be customized with templates.
 
 = 3.6.2 =
 * Fix Return email label to customers.
