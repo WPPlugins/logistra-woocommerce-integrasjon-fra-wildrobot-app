@@ -49,8 +49,10 @@ Features
 
 == Changelog ==
 
-= 4.1.2 =
+= 4.1.3 =
+* FIX export settings json parse error
 
+= 4.1.2 =
 * FIX Cache problem customer number export settings.
 
 = 4.1.1 =

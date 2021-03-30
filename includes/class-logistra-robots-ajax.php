@@ -1201,7 +1201,12 @@ class Ajax
         }
         // parse object
         if (substr($variable, 0, 1) === "{" && substr($variable, strlen($variable) - 1, 1) === "}") {
-            $variable = json_decode($variable, null, 512, JSON_THROW_ON_ERROR);
+            $decoded_first = json_decode($variable, true, 512, JSON_THROW_ON_ERROR);
+            if ($decoded_first === null) {
+                $variable = json_decode($variable, true);
+            } else {
+                $variable = $decoded_first;
+            }
             $last_error = json_last_error_msg();
             if ($last_error !== "No error") {
                 throw new Exception($last_error);
