@@ -131,7 +131,7 @@ function get_dhl_electronic_invoice_data($orderId)
         ]);
     }
     if (!empty($errors)) {
-        throw new Exception("DHL Elektronisk faktura krever følgende instillinger på produktet som skal leveres: " . implode(", ", $errors));
+        throw new Exception("DHL Elektronisk faktura krever følgende innstillinger på produktet som skal leveres: " . implode(", ", $errors));
     }
     return [
         "data" => $data,

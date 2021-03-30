@@ -131,7 +131,7 @@ class Logistra_Robots_Utils
         $default_picklist_printer = get_option("logistra-robots-picklist-printer");
         if (empty($default_picklist_printer)) {
             if ($consignment == null) {
-                throw new Exception(__('Ingen standard etiketteskriver for plukklister og bruker ikke informasjon fra fraktrelasjon. Gå igjennom instillinger for plukklister. ', 'logistra-robots'));
+                throw new Exception(__('Ingen standard etiketteskriver for plukklister og bruker ikke informasjon fra fraktrelasjon. Gå igjennom innstillinger for plukklister. ', 'logistra-robots'));
             }
             $default_picklist_printer = $consignment["print"]["printerDefault"];
             $printers = json_decode(get_option('logistra-robots-printers', []));

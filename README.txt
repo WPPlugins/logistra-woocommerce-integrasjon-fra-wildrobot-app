@@ -49,8 +49,11 @@ Features
 
 == Changelog ==
 
-= 4.1.1 =
+= 4.1.2 =
 
+* FIX Cache problem customer number export settings.
+
+= 4.1.1 =
 * FIX Properly deletes all relations.
 * NEW Added DHL Eletronic invoice support.
 

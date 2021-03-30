@@ -34,7 +34,7 @@ class Logistra_Robots_Backend
     {
         $token = get_option('logistra-robots-token-v1', null);
         if ($token === null) {
-            throw new Exception("Ingen akksess token for Wildrobot server. Vennligst oppdater api nøkler for Cargonizer i Instillinger - Woocommerce - Logistra - API Nøkler.");
+            throw new Exception("Ingen akksess token for Wildrobot server. Vennligst oppdater api nøkler for Cargonizer i innstillinger - Woocommerce - Logistra - API Nøkler.");
         }
         $response = wp_remote_post(self::logistra_backend_url() . self::$endpoint_service_partner, array(
             'headers'     => array(
@@ -58,7 +58,7 @@ class Logistra_Robots_Backend
     {
         $token = get_option('logistra-robots-token-v1', null);
         if ($token === null) {
-            throw new Exception("Ingen akksess token for Wildrobot server. Vennligst oppdater api nøkler for Cargonizer i Instillinger - Woocommerce - Logistra - API Nøkler.");
+            throw new Exception("Ingen akksess token for Wildrobot server. Vennligst oppdater api nøkler for Cargonizer i innstillinger - Woocommerce - Logistra - API Nøkler.");
         }
         $body = json_encode($consignments);
         $logger = new WC_Logger();
@@ -89,7 +89,7 @@ class Logistra_Robots_Backend
     {
         $token = get_option('logistra-robots-token-v1', null);
         if ($token === null) {
-            throw new Exception("Ingen akksess token for Wildrobot server. Vennligst oppdater api nøkler for Cargonizer i Instillinger - Woocommerce - Logistra - API Nøkler.");
+            throw new Exception("Ingen akksess token for Wildrobot server. Vennligst oppdater api nøkler for Cargonizer i innstillinger - Woocommerce - Logistra - API Nøkler.");
         }
         $body = json_encode(array(
             "pdf" => base64_encode($pdf),
@@ -122,7 +122,7 @@ class Logistra_Robots_Backend
     {
         $token = get_option('logistra-robots-token-v1', null);
         if ($token === null) {
-            throw new Exception("Ingen akksess token for Wildrobot server. Vennligst oppdater api nøkler for Cargonizer i Instillinger - Woocommerce - Logistra - API Nøkler.");
+            throw new Exception("Ingen akksess token for Wildrobot server. Vennligst oppdater api nøkler for Cargonizer i innstillinger - Woocommerce - Logistra - API Nøkler.");
         }
         $body = json_encode(array(
             "picklist" => $picklist_data
