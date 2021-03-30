@@ -56,6 +56,15 @@ class Logistra_Robots_Options
         return $shippingMethodValues;
     }
 
+    public static function get_shipping_method_electronic_invoice_settings($shipping_method)
+    {
+        $shipping  = self::get_method_and_instance_from_shipping_method($shipping_method);
+        return [
+            'reasonForExport' =>  get_option("logistra-robots-shipping-relation-dhl-eletronic-invoice-settings-reason-for-export-" . $shipping['method_id'] . ':' . $shipping['instance_id'], null),
+            'typeOfExport' =>  get_option("logistra-robots-shipping-relation-dhl-eletronic-invoice-settings-type-of-export-" . $shipping['method_id'] . ':' . $shipping['instance_id'], null),
+        ];
+    }
+
     public static function get_method_and_instance_from_shipping_method($shipping_method)
     {
         // if $shipping_method is of type shipping method instance
@@ -174,6 +183,18 @@ class Logistra_Robots_Options
                                     break;
                                 }
                                 $instance_id = $shipping_method->instance_id . '#' . $rate->rate_label;
+                                delete_option('logistra-robots-shipping-relation-dhl-eletronic-invoice-settings-reason-for-export-' . $shipping_method->id . ':' . $instance_id);
+                                delete_option('logistra-robots-shipping-relation-dhl-eletronic-invoice-settings-type-of-export-' . $shipping_method->id . ':' . $instance_id);
+                                delete_option('logistra-robots-shipping-relation-priority-' . $shipping_method->id . ':' . $instance_id);
+                                delete_option('logistra-robots-shipping-relation-export-setings-terms-of-delivery-' . $shipping_method->id . ':' . $instance_id);
+                                delete_option('logistra-robots-shipping-relation-export-setings-customer-number-' . $shipping_method->id . ':' . $instance_id);
+                                delete_option('logistra-robots-shipping-relation-return-label-weight-' . $shipping_method->id . ':' . $instance_id);
+                                delete_option('logistra-robots-shipping-relation-return-label-transport-product-' . $shipping_method->id . ':' . $instance_id);
+                                delete_option('logistra-robots-shipping-relation-return-label-transport-agreement-' . $shipping_method->id . ':' . $instance_id);
+                                delete_option('logistra-robots-shipping-relation-return-label-services-' . $shipping_method->id . ':' . $instance_id);
+                                delete_option('logistra-robots-shipping-relation-return-label-printer-default-' . $shipping_method->id . ':' . $instance_id);
+
+                                delete_option('logistra-robots-shipping-relation-identifier' . $shipping_method->id . ':' . $instance_id);
                                 delete_option('logistra-robots-shipping-relation-' . $shipping_method->id . ':' . $instance_id);
                                 delete_option('logistra-robots-shipping-relation-transport-agreement-' . $shipping_method->id . ':' . $instance_id);
                                 delete_option('logistra-robots-shipping-relation-services-' . $shipping_method->id . ':' . $instance_id);
@@ -185,6 +206,18 @@ class Logistra_Robots_Options
                             continue;
                         }
                         $instance_id = $shipping_method->instance_id;
+                        delete_option('logistra-robots-shipping-relation-dhl-eletronic-invoice-settings-reason-for-export-' . $shipping_method->id . ':' . $instance_id);
+                        delete_option('logistra-robots-shipping-relation-dhl-eletronic-invoice-settings-type-of-export-' . $shipping_method->id . ':' . $instance_id);
+                        delete_option('logistra-robots-shipping-relation-priority-' . $shipping_method->id . ':' . $instance_id);
+                        delete_option('logistra-robots-shipping-relation-export-setings-terms-of-delivery-' . $shipping_method->id . ':' . $instance_id);
+                        delete_option('logistra-robots-shipping-relation-export-setings-customer-number-' . $shipping_method->id . ':' . $instance_id);
+                        delete_option('logistra-robots-shipping-relation-return-label-weight-' . $shipping_method->id . ':' . $instance_id);
+                        delete_option('logistra-robots-shipping-relation-return-label-transport-product-' . $shipping_method->id . ':' . $instance_id);
+                        delete_option('logistra-robots-shipping-relation-return-label-transport-agreement-' . $shipping_method->id . ':' . $instance_id);
+                        delete_option('logistra-robots-shipping-relation-return-label-services-' . $shipping_method->id . ':' . $instance_id);
+                        delete_option('logistra-robots-shipping-relation-return-label-printer-default-' . $shipping_method->id . ':' . $instance_id);
+
+                        delete_option('logistra-robots-shipping-relation-identifier' . $shipping_method->id . ':' . $instance_id);
                         delete_option('logistra-robots-shipping-relation-' . $shipping_method->id . ':' . $instance_id);
                         delete_option('logistra-robots-shipping-relation-transport-agreement-' . $shipping_method->id . ':' . $instance_id);
                         delete_option('logistra-robots-shipping-relation-services-' . $shipping_method->id . ':' . $instance_id);

@@ -519,7 +519,7 @@ class Logistra_Robots_Consignment
 
 
         // Handle spesific delivery cases
-        // ANCHOR dhl_express_worldwide_nondoc
+        // dhl_express_worldwide_nondoc
         if ($output["transportProductIdentifier"] === "dhl_express_worldwide_nondoc") {
             if (empty($args['orderId'])) {
                 if ($args['verification'] === "yes") {
@@ -543,6 +543,30 @@ class Logistra_Robots_Consignment
             } else {
                 if ($args['verification'] === "yes") {
                     throw new Exception('Leveranser med DHL Express Worldwide (nondoc) krever at leveringsbetingelser er satt opp.');
+                }
+            }
+        }
+        if ($output["transportProductIdentifier"] === "dhl_express_worldwide_nondoc") {
+            if ($output["services"] !== null) {
+                foreach ($output["services"] as $service) {
+                    if ($service->identifier === "dhl_express_electronic_invoice") {
+                        if (empty($args["orderId"])) {
+                            throw new Exception('Leveranser med DHL Express Worldwide (nondoc) og dhl_express_electronic_invoice må genereres fra en ordre');
+                        }
+                        if (empty($args['shippingMethod'])) {
+                            throw new Exception('Leveranser med DHL Express Worldwide (nondoc) og dhl_express_electronic_invoice må genereres fra en fraktmetode');
+                        }
+                        require_once plugin_dir_path(dirname(__FILE__)) .
+                            'includes/class-logistra-robots-options.php';
+                        $electronicInvoiceDHL = Logistra_Robots_Options::get_shipping_method_electronic_invoice_settings($args['shippingMethod']);
+                        $electronicInvoiceDHLData = get_dhl_electronic_invoice_data($args["orderId"]);
+                        $warningLabelsString = implode(", ", $electronicInvoiceDHLData["warnings"]);
+                        $electronicInvoiceDHL["data"] = $electronicInvoiceDHLData["data"];
+                        $electronicInvoiceDHL["otherRemarks"] = $warningLabelsString;
+                        $output['transportDescription'] = $warningLabelsString;
+                        $output["electronicInvoiceDHL"] = $electronicInvoiceDHL;
+                        continue;
+                    }
                 }
             }
         }
@@ -581,7 +605,8 @@ class Logistra_Robots_Consignment
             "orderId" => null,
             "verification" => "yes",
             'servicePartner' => null,
-            "termsOfDelivery" => null
+            "termsOfDelivery" => null,
+            "electronicInvoiceDHL" => null
         ]);
 
         // Check for data errors
@@ -774,7 +799,7 @@ class Logistra_Robots_Consignment
             unset($consignmentArray["consignment"][0]->references["consignee"]);
         }
 
-        // ANCHOR dhl_express_worldwide_nondoc
+        //  dhl_express_worldwide_nondoc termsOfDelivery
         if ($args["termsOfDelivery"] !== null) {
             $consignmentArray["consignment"][0]->tod = (object) array(
                 '_attributes' => array(
@@ -795,6 +820,21 @@ class Logistra_Robots_Consignment
             }
             if ($args['verification'] === "yes" && !$added_customs_value) {
                 throw new Exception('Leveranser med DHL Express Worldwide (nondoc) krever at tjenesten Tollverdi er lagt til.');
+            }
+        }
+
+        // dhl_express_worldwide_nondoc electronicInvoiceDHL
+        if ($args["electronicInvoiceDHL"] !== null) {
+            foreach ($consignmentArray["consignment"][0]->services["service"] as $service) {
+                if ($service->_attributes["id"] === "dhl_express_electronic_invoice") {
+                    $service->reason_for_export = $args["electronicInvoiceDHL"]['reasonForExport'];
+                    $service->type_of_export = $args["electronicInvoiceDHL"]['typeOfExport'];
+                    $service->other_remarks = $args["electronicInvoiceDHL"]['otherRemarks'];
+                    $data_object = (object) array(
+                        "items" =>  $args["electronicInvoiceDHL"]['data']
+                    );
+                    $service->data = json_encode($data_object);
+                }
             }
         }
 
@@ -1133,7 +1173,7 @@ class Logistra_Robots_Consignment
         if (sizeof($order->get_items(), false) > 0) {
             foreach ($order->get_items() as $item) {
                 if ($item['product_id'] > 0) {
-                    $_product = $order->get_product_from_item($item);
+                    $_product = $order->get_product_from_item($item); // TODO 
                     if (!is_object($_product)) continue; // skip virtual products
                     if (!$_product->is_virtual()) {
                         $product_weight = $_product->get_weight();

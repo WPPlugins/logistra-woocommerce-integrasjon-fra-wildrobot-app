@@ -24,7 +24,7 @@ class Logistra_Robots_Backend
 {
     private static $logistra_backend_url_prod = "https://wildrobot-shipment-production.herokuapp.com/v1";
     private static $logistra_backend_url_test = "https://wildrobot-shipment-stage.herokuapp.com/v1"; // Use ngrok if you are running the server on localhost
-    // private static $logistra_backend_url_test = "https://wildrobot-shipment2.loca.lt/v1"; // practically never used
+    // private static $logistra_backend_url_test = "https://wildrobot-shipment.loca.lt/v1"; // practically never used
     private static $endpoint_service_partner = '/cargonizer/service-partners';
     private static $endpoint_consignments = '/cargonizer/shipment/create';
     private static $endpoint_picklist = '/cargonizer/picklist';

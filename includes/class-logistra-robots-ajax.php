@@ -164,9 +164,12 @@ class Ajax
             self::check_security();
             $settings = self::check_array('settings');
             // Since we are actually updateing the API key to something else we should clear some options.
-            require_once plugin_dir_path(dirname(__FILE__)) .
-                'includes/class-logistra-robots-options.php';
-            Logistra_Robots_Options::clear_options_all();
+
+            delete_option('logistra-robots-senderid');
+            delete_option('logistra-robots-senders');
+            delete_option('logistra-robots-sender-name');
+            delete_option('logistra-robots-transport-agreements');
+
             foreach ($settings as $key => $value) {
                 update_option($key, $value);
             }

@@ -49,6 +49,11 @@ Features
 
 == Changelog ==
 
+= 4.1.1 =
+
+* FIX Properly deletes all relations.
+* NEW Added DHL Eletronic invoice support.
+
 = 4.1.0 =
 * BREAKING Freight method will now use your Woocommerce weight unit when calculating weight on Logistra Robots Freight method. If you use anything but KG for Woocommerce weight, you WILL NEED to change your values in the freight method.
 
