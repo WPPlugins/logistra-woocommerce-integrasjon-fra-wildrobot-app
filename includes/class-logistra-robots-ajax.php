@@ -416,13 +416,15 @@ class Ajax
                 if (!empty($zones)) {
                     foreach ($zones as $zone) {
                         foreach ($zone['shipping_methods'] as $shipping_method) {
-                            $shippingMethodDTO = array_merge(
-                                $shippingMethodDTO,
-                                Logistra_Robots_Options::get_shipping_method_data(
-                                    $shipping_method,
-                                    $zone['zone_name']
-                                )
-                            );
+                            if ($shipping_method->enabled === "yes") {
+                                $shippingMethodDTO = array_merge(
+                                    $shippingMethodDTO,
+                                    Logistra_Robots_Options::get_shipping_method_data(
+                                        $shipping_method,
+                                        $zone['zone_name']
+                                    )
+                                );
+                            }
                         }
                     }
                 }

@@ -49,6 +49,11 @@ Features
 
 == Changelog ==
 
+= 4.1.4 =
+* FIX Disabled freight methods will not show in Logistra settings mapping.
+* ADD Electronic invoice product warning labels is now a tag list. 
+* FIX Electronic invoice countries properly displays all countries.
+
 = 4.1.3 =
 * FIX export settings json parse error
 
