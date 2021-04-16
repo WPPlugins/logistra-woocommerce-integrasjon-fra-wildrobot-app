@@ -49,6 +49,9 @@ Features
 
 == Changelog ==
 
+= 4.2.0 =
+* ADD Can now also map up shipping methods not handled by other zones.
+
 = 4.1.4 =
 * FIX Disabled freight methods will not show in Logistra settings mapping.
 * ADD Electronic invoice product warning labels is now a tag list. 

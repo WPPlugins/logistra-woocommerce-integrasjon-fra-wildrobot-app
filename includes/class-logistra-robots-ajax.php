@@ -413,6 +413,7 @@ class Ajax
             if (wc_shipping_enabled()) {
                 $shipping_zones = new WC_Shipping_Zones();
                 $zones = $shipping_zones::get_zones();
+
                 if (!empty($zones)) {
                     foreach ($zones as $zone) {
                         foreach ($zone['shipping_methods'] as $shipping_method) {
@@ -429,6 +430,22 @@ class Ajax
                     }
                 }
             }
+
+            // handle shipping methods without zone
+            $zero_zone = $shipping_zones::get_zone_by();
+            $zero_zone_shipping_methods = $zero_zone->get_shipping_methods(true);
+            foreach ($zero_zone_shipping_methods as $zero_zone_shipping_method) {
+                if ($zero_zone_shipping_method->enabled === "yes") {
+                    $shippingMethodDTO = array_merge(
+                        $shippingMethodDTO,
+                        Logistra_Robots_Options::get_shipping_method_data(
+                            $zero_zone_shipping_method,
+                            $zero_zone->get_zone_name()
+                        )
+                    );
+                }
+            }
+
             // fallbackFreightProduct special case
             if (get_option('logistra-robots-fallback-freight-product', 'no') === "yes") {
                 $zone_name = "Alle";
