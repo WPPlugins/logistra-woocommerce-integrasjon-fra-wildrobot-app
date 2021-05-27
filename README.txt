@@ -48,6 +48,21 @@ Features
 1. Start sending orders from Woocommerce to Logistra either from Orders list (rememver to show actions) or from within the edit-order screen.
 
 == Changelog ==
+= 4.2.5 = 
+* ADD Possible to create "Hovedsending" (for Home small transport products) from override order.
+
+= 4.2.4 =
+* FIX php8 competability when parse_value from fronend.
+
+= 4.2.3 =
+* ADD new filter for consignee phone apply_filters('logistra_robots_parts_cosignee_phone', $order->get_billing_phone(), $orderId)
+
+= 4.2.2 =
+* FIX array_key_exist on object in class logistra options.
+
+= 4.2.1 =
+* FIX Added check for valid termsOfDelivery
+* ADD New filter to override termsOfDelivery, apply_filters("logistra-robots-consignment-terms-of-delivery", $termsOfDelivery)
 
 = 4.2.0 =
 * ADD Can now also map up shipping methods not handled by other zones.

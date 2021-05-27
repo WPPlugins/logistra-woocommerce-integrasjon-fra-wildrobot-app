@@ -97,7 +97,7 @@ class Logistra_Robots_Options
                 break;
             }
         }
-        if (!empty($currentTransportAgreement) && !array_key_exists('services', $currentTransportAgreement)) {
+        if (!empty($currentTransportAgreement) && !property_exists($currentTransportAgreement, 'services')) {
             $currentTransportAgreement->services = array("service" => array());
         }
         return $currentTransportAgreement;

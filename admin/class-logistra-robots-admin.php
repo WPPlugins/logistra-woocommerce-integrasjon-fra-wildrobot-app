@@ -511,7 +511,6 @@ class Logistra_Robots_Admin
      */
     public function enqueue_scripts()
     {
-        // delete_option('logistra-robots-transport-agreements');
         $wc_statuses = wc_get_order_statuses();
         $user = wp_get_current_user();
         $caps = $user->allcaps;
@@ -536,38 +535,6 @@ class Logistra_Robots_Admin
             'woocommerceDimensionUnit' => get_option('woocommerce_dimension_unit'),
             'migrations' => get_option('logistra-robots-migrations', []),
             'wildrobotUsername' => get_option('logistra-robots-wildrobot-username', null),
-            // 'printerDefault' => get_option('logistra-robots-printer-default', null),
-            // 'printerInterval' => get_option('logistra-robots-printer-interval', null),
-            // 'printerIntervalTime' => get_option('logistra-robots-printer-interval-time', null),
-            // 'completeOrder' => get_option('logistra-robots-setting-complete-order', null),
-            // 'sendConsignmentOnCompleteOrder' => get_option('logistra-robots-setting-send-consignment-on-complete-order', null),
-            // 'pickupPointCart' => get_option('logistra-robots-pickuppoint-cart', 'yes'),
-            // 'pickupPointCheckout' => get_option('logistra-robots-pickuppoint-checkout', 'yes'),
-            // 'addOrgNameToOrder' => get_option('logistra-robots-add-org-name-to-order', 'no'),
-            // 'staticWeightOnOrders' => get_option('logistra-robots-static-weight-on-orders', 'no'),
-            // 'staticWeightInKg' => get_option('logistra-robots-static-weight-in-kg', 0),
-            // 'transferMethod' => get_option('logistra-robots-selected-transfer-method', null),
-            // 'transferTime' => get_option('logistra-robots-selected-transfer-time', null),
-            // 'consignmentDescriptionProductNames' => get_option('logistra-robots-consignment-description-product-names', null),
-            // 'returnAddress1' => get_option('logistra-robots-return-address-address1', ''),
-            // 'returnAddress2' => get_option('logistra-robots-return-address-address2', ''),
-            // 'returnCity' => get_option('logistra-robots-return-address-city', ''),
-            // 'returnCountry' => get_option('logistra-robots-return-address-country', ''),
-            // 'returnPostcode' => get_option('logistra-robots-return-address-postcode', ''),
-            // 'useTableRateIntegration' => get_option('logistra-robots-use-table-rate-integration', null),
-            // 'activatedManualPickup' => get_option('logistra-robots-activated-manual-pickup', null),
-            // 'freightTrackUrlEmail' => get_option('logistra-robots-freight-track-url-email', 'yes'),
-            // 'freeFreightNotice' => get_option('logistra-robots-free-freight-notice', ''),
-            // 'freeFreightAlmostValue' => get_option('logistra-robots-free-freight-almost-value', 0),
-            // 'returnDaysDeadline' => get_option('logistra-robots-setting-customer-return-days-deadline', 14),
-            // 'picklistActive' => get_option('logistra-robots-picklist-active', "no"),
-            // 'picklistPrinter' => get_option('logistra-robots-picklist-printer', null),
-            // 'picklistShowDescription' => get_option('logistra-robots-picklist-show-description', 'no'),
-            // 'picklistPage' => get_option('logistra-robots-picklist-page', null),
-            // 'fallbackFreightProduct' => get_option('logistra-robots-fallback-freight-product', 'no'),
-            // 'calculateVolume' => get_option('logistra-robots-calculate-volume', 'no'),
-            // 'completeOrderToStatus' => get_option('logistra-robots-setting-complete-order-to-status', null),
-            // 'customerReturnMethods' => json_encode(get_option('logistra-robots-customer-return-methods', [])),
         );
 
         /*

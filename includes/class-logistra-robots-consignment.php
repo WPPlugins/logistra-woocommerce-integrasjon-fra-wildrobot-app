@@ -532,7 +532,7 @@ class Logistra_Robots_Consignment
             $export_settings = Logistra_Robots_Options::get_shipping_method_export_settings($args['shippingMethod']);
             if (array_key_exists("termsOfDelivery", $export_settings)) {
                 $output["termsOfDelivery"] =  array(
-                    'code' => $export_settings["termsOfDelivery"]->code,
+                    'code' => apply_filters("logistra-robots-consignment-terms-of-delivery", $export_settings["termsOfDelivery"]->code),
                     'country' => $output["consignee"]["country"],
                     'postcode' => $output['consignee']['postcode'],
                     'city' => $output['consignee']['city'],
@@ -540,6 +540,9 @@ class Logistra_Robots_Consignment
                     'currency' => $amounts['currency'],
                     "customerNumber" => $export_settings["customerNumber"],
                 );
+                if (empty($output["termsOfDelivery"]["code"]) || $output["termsOfDelivery"]["code"] === null) {
+                    throw new Exception('Ikke gyldig leveringsbetingelse kode. Leveranser med DHL Express Worldwide (nondoc) krever at leveringsbetingelser er satt opp.');
+                }
             } else {
                 if ($args['verification'] === "yes") {
                     throw new Exception('Leveranser med DHL Express Worldwide (nondoc) krever at leveringsbetingelser er satt opp.');
@@ -586,6 +589,89 @@ class Logistra_Robots_Consignment
 
         // $json = self::create_json_consignment();
         return $output;
+    }
+
+    public static function create_json_goods_letter($args)
+    {
+        $args = wp_parse_args($args, [
+            "booking_request" => false,
+            "printTime" => strToTime(current_time('mysql')),
+            "printerDefault" => get_option('logistra-robots-printer-default', null),
+            "transferNow" => true,
+            "transferTime" => strToTime(current_time('mysql')),
+        ]);
+        if (empty($args['transportAgreementId'])) {
+            throw new Exception('Fant ingen transport avtale id for Varebrev split');
+        }
+        if (empty($args['printerDefault'])) {
+            throw new Exception('Ingen standard skriver å skrive ut Varebrev på.');
+        }
+        $consignmentArray = array(
+            "print" => array(
+                'printerDefault' => $args['printerDefault'],
+                'printTime' => $args['printTime'],
+            ),
+            "transfer" => array(
+                'transferTime' =>  $args['transferTime'],
+                'auto' => $args['transferNow'],
+            ),
+            "consignment" => array(
+                (object) array(
+                    '_attributes' => array(
+                        'transport_agreement' =>  $args['transportAgreementId'],
+                    ),
+                    'values' => array(
+                        'value' => array(
+                            (object) array(
+                                '_attributes' => array(
+                                    'name' => 'provider',
+                                    'value' => "WildRobot.app",
+                                )
+                            ),
+                            (object) array(
+                                '_attributes' => array(
+                                    'name' => 'provider-email',
+                                    'value' => "bipbop@wildrobot.app",
+                                )
+                            ),
+                            (object) array(
+                                '_attributes' => array(
+                                    'name' => 'provider-version',
+                                    'value' => LOGISTRA_ROBOTS_PLUGIN_VERSION,
+                                )
+                            )
+                        ),
+                    ),
+                    'product' => "varebrev_split",
+                    "transfer" => true,
+                    'booking_request' => $args["booking_request"] === "yes",
+                    "parts"      => array(
+                        "consignee" => array(
+                            "freight_payer"     => true,
+                            "customer-number" => 3552692,
+                            "number"  => 0,
+                            "name" => "Varebrev splittes Alfaset 105",
+                            "address1"     => "Alfaset 3. Industrivei 25",
+                            "postcode"    => "0668",
+                            "city"   => "Oslo",
+                            "country"    => "NO",
+                        ),
+                    ),
+                    "items"      => array(
+                        "item" => array(
+                            (object) array(
+                                "_attributes" => array(
+                                    "amount"      => 1,
+                                    "type"        => "package",
+                                    "weight"      => 5,
+                                ),
+                            )
+                        ) // will be added to below
+                    ),
+                ),
+            )
+        );
+        return apply_filters('logistra-robots-consignment-goods-letter', $consignmentArray);
     }
 
     public static function create_json_consignment($args)
@@ -870,7 +956,7 @@ class Logistra_Robots_Consignment
             "country"  => apply_filters('logistra_robots_parts_cosignee_country', $country, $orderId),
             "postcode" => !empty($order->get_shipping_postcode()) ? $order->get_shipping_postcode() : $order->get_billing_postcode(),
             "city"     => !empty($order->get_shipping_city()) ? $order->get_shipping_city() : $order->get_billing_city(),
-            "phone"    => $order->get_billing_phone(),
+            "phone"    => apply_filters('logistra_robots_parts_cosignee_phone', $order->get_billing_phone(), $orderId),
             "mobile"   => apply_filters("logistra-robots-consignment-consignee-mobile", $order->get_billing_phone(), $orderId),
             "email"    => apply_filters("logistra-robots-consignment-consignee-email", esc_html($order->get_billing_email()), $orderId),
             "contact-person"    => esc_html(!empty($order->get_formatted_shipping_full_name()) ? $order->get_formatted_shipping_full_name() : $order->get_formatted_billing_full_name()),

@@ -83,6 +83,7 @@ class Ajax
             'logistra_get_printers' => false,
             'logistra_get_transport_products' => false,
             'logistra_create_consignment' => false,
+            'logistra_create_goods_letter' => false,
             'logistra_get_consignment_defaults' => false,
             'logistra_check_order_for_return' => true,
             'logistra_get_service_partners' => true,
@@ -315,6 +316,40 @@ class Ajax
 
             wp_send_json_success([
                 'messages' => $handledConsignment,
+            ]);
+        } catch (\Throwable $error) {
+            wp_send_json_error($error->getMessage(), $error->getCode());
+        }
+    }
+    public static function logistra_create_goods_letter()
+    {
+        try {
+            self::check_security();
+            $args = self::check_array("args");
+
+            require_once plugin_dir_path(dirname(__FILE__)) .
+                'includes/class-logistra-robots-consignment.php';
+            require_once plugin_dir_path(dirname(__FILE__)) .
+                'includes/class-logistra-robots-backend.php';
+            require_once plugin_dir_path(dirname(__FILE__)) .
+                'includes/class-logistra-robots-options.php';
+
+            $transport_agreements = get_option('logistra-robots-transport-agreements');
+            foreach ($transport_agreements as $ta) {
+                if ($ta->identifier === "varebrev_split") {
+                    $args["transportAgreementId"] = $ta->ta_id;
+                    break;
+                }
+            }
+            if (!$args["transportAgreementId"]) {
+                throw new Exception("Fant ikke hovedsending i dine fraktavtaler. Sjekk med Logistra at dette er en del av dine transportavtaler. ");
+            }
+
+            $consignment = Logistra_Robots_Consignment::create_json_goods_letter($args);
+            $consignmentResponse = Logistra_Robots_Backend::create_consignments($consignment);
+
+            wp_send_json_success([
+                'messages' => ["Opprettet hovedsending"],
             ]);
         } catch (\Throwable $error) {
             wp_send_json_error($error->getMessage(), $error->getCode());
@@ -1197,11 +1232,6 @@ class Ajax
         }
         return $array;
     }
-    private static function check_textarea($requestVariableName)
-    {
-        $variable = sanitize_textarea_field($_REQUEST[$requestVariableName]);
-        return  self::parse_value($variable);;
-    }
     private static function check_field($requestVariableName)
     {
         $variable = sanitize_text_field($_REQUEST[$requestVariableName]);
@@ -1210,6 +1240,9 @@ class Ajax
 
     private static function parse_value($variable)
     {
+        if (is_array($variable) || is_object($variable)) {
+            return $variable;
+        }
         // pare array
         if (substr($variable, 0, 1) === "[" && substr($variable, strlen($variable) - 1, 1) === "]") {
             $variable = json_decode(stripslashes($variable));
