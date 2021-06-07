@@ -591,89 +591,6 @@ class Logistra_Robots_Consignment
         return $output;
     }
 
-    public static function create_json_goods_letter($args)
-    {
-        $args = wp_parse_args($args, [
-            "booking_request" => false,
-            "printTime" => strToTime(current_time('mysql')),
-            "printerDefault" => get_option('logistra-robots-printer-default', null),
-            "transferNow" => true,
-            "transferTime" => strToTime(current_time('mysql')),
-        ]);
-        if (empty($args['transportAgreementId'])) {
-            throw new Exception('Fant ingen transport avtale id for Varebrev split');
-        }
-        if (empty($args['printerDefault'])) {
-            throw new Exception('Ingen standard skriver å skrive ut Varebrev på.');
-        }
-        $consignmentArray = array(
-            "print" => array(
-                'printerDefault' => $args['printerDefault'],
-                'printTime' => $args['printTime'],
-            ),
-            "transfer" => array(
-                'transferTime' =>  $args['transferTime'],
-                'auto' => $args['transferNow'],
-            ),
-            "consignment" => array(
-                (object) array(
-                    '_attributes' => array(
-                        'transport_agreement' =>  $args['transportAgreementId'],
-                    ),
-                    'values' => array(
-                        'value' => array(
-                            (object) array(
-                                '_attributes' => array(
-                                    'name' => 'provider',
-                                    'value' => "WildRobot.app",
-                                )
-                            ),
-                            (object) array(
-                                '_attributes' => array(
-                                    'name' => 'provider-email',
-                                    'value' => "bipbop@wildrobot.app",
-                                )
-                            ),
-                            (object) array(
-                                '_attributes' => array(
-                                    'name' => 'provider-version',
-                                    'value' => LOGISTRA_ROBOTS_PLUGIN_VERSION,
-                                )
-                            )
-                        ),
-                    ),
-                    'product' => "varebrev_split",
-                    "transfer" => true,
-                    'booking_request' => $args["booking_request"] === "yes",
-                    "parts"      => array(
-                        "consignee" => array(
-                            "freight_payer"     => true,
-                            "customer-number" => 3552692,
-                            "number"  => 0,
-                            "name" => "Varebrev splittes Alfaset 105",
-                            "address1"     => "Alfaset 3. Industrivei 25",
-                            "postcode"    => "0668",
-                            "city"   => "Oslo",
-                            "country"    => "NO",
-                        ),
-                    ),
-                    "items"      => array(
-                        "item" => array(
-                            (object) array(
-                                "_attributes" => array(
-                                    "amount"      => 1,
-                                    "type"        => "package",
-                                    "weight"      => 5,
-                                ),
-                            )
-                        ) // will be added to below
-                    ),
-                ),
-            )
-        );
-        return apply_filters('logistra-robots-consignment-goods-letter', $consignmentArray);
-    }
-
     public static function create_json_consignment($args)
     {
         $args = wp_parse_args($args, [
@@ -776,10 +693,10 @@ class Logistra_Robots_Consignment
         ); // END consignments array
 
         if ($args['carrierMessage'] !== null) {
-            $consignmentArray["consignment"][0]->messages["carrier"] = $args['carrierMessage'];
+            $consignmentArray["consignment"][0]->messages["carrier"] = self::trim_customer_messages($args['carrierMessage']);
         }
         if ($args['consigneeMessage'] !== null) {
-            $consignmentArray["consignment"][0]->messages["consignee"] = $args['consigneeMessage'];
+            $consignmentArray["consignment"][0]->messages["consignee"] = self::trim_customer_messages($args['consigneeMessage']);
         }
 
         if ($args['servicePartner'] !== null) {
@@ -926,6 +843,89 @@ class Logistra_Robots_Consignment
 
 
         return apply_filters('logistra-robots-consignment', $consignmentArray);
+    }
+
+    public static function create_json_goods_letter($args)
+    {
+        $args = wp_parse_args($args, [
+            "booking_request" => false,
+            "printTime" => strToTime(current_time('mysql')),
+            "printerDefault" => get_option('logistra-robots-printer-default', null),
+            "transferNow" => true,
+            "transferTime" => strToTime(current_time('mysql')),
+        ]);
+        if (empty($args['transportAgreementId'])) {
+            throw new Exception('Fant ingen transport avtale id for Varebrev split');
+        }
+        if (empty($args['printerDefault'])) {
+            throw new Exception('Ingen standard skriver å skrive ut Varebrev på.');
+        }
+        $consignmentArray = array(
+            "print" => array(
+                'printerDefault' => $args['printerDefault'],
+                'printTime' => $args['printTime'],
+            ),
+            "transfer" => array(
+                'transferTime' =>  $args['transferTime'],
+                'auto' => $args['transferNow'],
+            ),
+            "consignment" => array(
+                (object) array(
+                    '_attributes' => array(
+                        'transport_agreement' =>  $args['transportAgreementId'],
+                    ),
+                    'values' => array(
+                        'value' => array(
+                            (object) array(
+                                '_attributes' => array(
+                                    'name' => 'provider',
+                                    'value' => "WildRobot.app",
+                                )
+                            ),
+                            (object) array(
+                                '_attributes' => array(
+                                    'name' => 'provider-email',
+                                    'value' => "bipbop@wildrobot.app",
+                                )
+                            ),
+                            (object) array(
+                                '_attributes' => array(
+                                    'name' => 'provider-version',
+                                    'value' => LOGISTRA_ROBOTS_PLUGIN_VERSION,
+                                )
+                            )
+                        ),
+                    ),
+                    'product' => "varebrev_split",
+                    "transfer" => true,
+                    'booking_request' => $args["booking_request"] === "yes",
+                    "parts"      => array(
+                        "consignee" => array(
+                            "freight_payer"     => true,
+                            "customer-number" => 3552692,
+                            "number"  => 0,
+                            "name" => "Varebrev splittes Alfaset 105",
+                            "address1"     => "Alfaset 3. Industrivei 25",
+                            "postcode"    => "0668",
+                            "city"   => "Oslo",
+                            "country"    => "NO",
+                        ),
+                    ),
+                    "items"      => array(
+                        "item" => array(
+                            (object) array(
+                                "_attributes" => array(
+                                    "amount"      => 1,
+                                    "type"        => "package",
+                                    "weight"      => 5,
+                                ),
+                            )
+                        ) // will be added to below
+                    ),
+                ),
+            )
+        );
+        return apply_filters('logistra-robots-consignment-goods-letter', $consignmentArray);
     }
 
     public static function create_consignment_with_shipping_method($args)
@@ -1277,5 +1277,10 @@ class Logistra_Robots_Consignment
         }
         if ($weight > 0) $weight = $weight; // todo: implement weight packaging
         return apply_filters('logistra_robots_set_order_weight', round($weight, 3, PHP_ROUND_HALF_DOWN), $orderId);
+    }
+
+    private static function trim_customer_messages($message)
+    {
+        return trim(preg_replace('/[\x00-\x1F\x80-\xFF]/', '', mb_convert_encoding($message, "UTF-8")));
     }
 }

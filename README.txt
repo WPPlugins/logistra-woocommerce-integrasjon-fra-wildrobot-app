@@ -48,6 +48,10 @@ Features
 1. Start sending orders from Woocommerce to Logistra either from Orders list (rememver to show actions) or from within the edit-order screen.
 
 == Changelog ==
+
+= 4.3.0 = 
+* FIX Properly strip emojis etc. from customer messages to orders.
+
 = 4.2.5 = 
 * ADD Possible to create "Hovedsending" (for Home small transport products) from override order.
 
