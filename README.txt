@@ -49,6 +49,9 @@ Features
 
 == Changelog ==
 
+= 4.3.1 = 
+* FIX DHL Electronic invoice for variants will now inherit parent product international shipping information.
+
 = 4.3.0 = 
 * FIX Properly strip emojis etc. from customer messages to orders.
 

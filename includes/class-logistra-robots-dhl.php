@@ -152,7 +152,12 @@ function get_dhl_electronic_invoice_data($orderId)
     $warnings = [];
     foreach ($items as $key => $item) {
         $product = $item->get_product();
-        $productId = $product->get_id();
+        $type = $product->get_type();
+        if ($type == "variation") {
+            $productId = $product->get_parent_id();
+        } else {
+            $productId = $product->get_id();
+        }
         $productName = $product->get_name();
         $productIdentifier = $productName . "(" . $productId . ")";
         $commodity_code = get_post_meta($productId, '_logistra_robots_product_commodity_code', true);
