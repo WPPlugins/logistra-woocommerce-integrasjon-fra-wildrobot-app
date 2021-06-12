@@ -49,6 +49,9 @@ Features
 
 == Changelog ==
 
+= 4.4.0 = 
+* FIX DHL Electronic invoice now tries shipping descriptionm short description then long description to find product description for Eletronic invoice.
+
 = 4.3.1 = 
 * FIX DHL Electronic invoice for variants will now inherit parent product international shipping information.
 

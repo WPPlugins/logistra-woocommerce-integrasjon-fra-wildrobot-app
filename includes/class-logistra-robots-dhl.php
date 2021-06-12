@@ -189,7 +189,8 @@ function get_dhl_electronic_invoice_data($orderId)
                 $weight = wc_get_weight($weight, "kg", $weight_unit);
             }
         }
-        $product_description_for_export = empty($freight_description) ? $product->get_description()  : $freight_description;
+        $original_product_description = $product->get_short_description() ? $product->get_short_description() : $product->get_description();
+        $product_description_for_export = empty($freight_description) ? $original_product_description  : $freight_description;
         if (empty($product_description_for_export)) {
             array_push($errors, $productIdentifier . " mangler varebeskrivelse");
         }
