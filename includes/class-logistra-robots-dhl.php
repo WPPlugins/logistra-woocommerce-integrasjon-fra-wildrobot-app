@@ -160,16 +160,35 @@ function get_dhl_electronic_invoice_data($orderId)
         }
         $productName = $product->get_name();
         $productIdentifier = $productName . "(" . $productId . ")";
+
+        // commodity_code
         $commodity_code = get_post_meta($productId, '_logistra_robots_product_commodity_code', true);
         if (empty($commodity_code)) {
             array_push($errors, $productIdentifier . " mangler varekode");
         }
+        // country_of_origin
         $country_of_origin = get_post_meta($productId, '_logistra_robots_product_country_of_origin', true);
         if (empty($country_of_origin)) {
             array_push($errors, $productIdentifier . " mangler opprinnelsesland");
         }
+        // freight_description
         $freight_description = get_post_meta($productId, '_logistra_robots_product_freight_description', true);
+        if ($type == "variation") {
+            $parentProduct = wc_get_product($productId);
+            $original_parent_product_description = $parentProduct->get_short_description() ? $parentProduct->get_short_description() : $parentProduct->get_description();
+            $product_description_for_export = empty($freight_description) ? $original_parent_product_description  : $freight_description;
+            if (empty($product_description_for_export)) {
+                array_push($errors, $productIdentifier . " mangler varebeskrivelse");
+            }
+        } else {
+            $original_product_description = $product->get_short_description() ? $product->get_short_description() : $product->get_description();
+            $product_description_for_export = empty($freight_description) ? $original_product_description  : $freight_description;
+            if (empty($product_description_for_export)) {
+                array_push($errors, $productIdentifier . " mangler varebeskrivelse");
+            }
+        }
 
+        // freight_warning_label
         $freight_warning_label = get_post_meta($productId, '_logistra_robots_product_freight_warning_label', true);
         if (!empty($freight_warning_label)) {
             foreach ($freight_warning_label as $key => $value) {
@@ -180,7 +199,7 @@ function get_dhl_electronic_invoice_data($orderId)
             }
         }
         $quantity = $item['qty'];
-        $unit_value = $item->get_subtotal();
+        $unit_value = intval($item->get_subtotal()) / intval($item['qty']);
         $weight =  $product->get_weight() * $item['qty'];
         if (empty($weight)) {
             array_push($errors, $productIdentifier . " mangler vekt");
@@ -189,11 +208,7 @@ function get_dhl_electronic_invoice_data($orderId)
                 $weight = wc_get_weight($weight, "kg", $weight_unit);
             }
         }
-        $original_product_description = $product->get_short_description() ? $product->get_short_description() : $product->get_description();
-        $product_description_for_export = empty($freight_description) ? $original_product_description  : $freight_description;
-        if (empty($product_description_for_export)) {
-            array_push($errors, $productIdentifier . " mangler varebeskrivelse");
-        }
+
         array_push($data, [
             "description" => apply_filters("logistra_robots_dhl_electronic_invoice_description", $product_description_for_export, $orderId, $productId),
             "commodity_code" => apply_filters("logistra_robots_dhl_electronic_invoice_commodity_code", $commodity_code, $orderId, $productId),
@@ -205,11 +220,19 @@ function get_dhl_electronic_invoice_data($orderId)
             "country_of_origin" => apply_filters("logistra_robots_dhl_electronic_invoice_country_of_origin", $country_of_origin, $orderId, $productId),
         ]);
     }
+
+    $freight_cost = apply_filters("logistra_robots_dhl_electronic_invoice_freight_cost", $order->get_shipping_total(), $orderId);
+    $terms_of_payment = apply_filters("logistra_robots_dhl_electronic_invoice_terms_of_payment", $order->get_payment_method_title(), $orderId);
+    $type_of_invoice = apply_filters("logistra_robots_dhl_electronic_invoice_type_of_invoice", "commercial", $orderId);
+
     if (!empty($errors)) {
         throw new Exception("DHL Elektronisk faktura krever følgende innstillinger på produktet som skal leveres: " . implode(", ", $errors));
     }
     return [
         "data" => $data,
-        "warnings" => $warnings
+        "warnings" => $warnings,
+        "freight_cost" => $freight_cost,
+        "terms_of_payment" => $terms_of_payment,
+        "type_of_invoice" => $type_of_invoice,
     ];
 }

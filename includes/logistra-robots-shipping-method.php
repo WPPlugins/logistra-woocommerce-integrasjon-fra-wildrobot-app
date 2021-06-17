@@ -134,6 +134,8 @@ function logistra_robots_shipping_method_init()
                         try {
                             $country = $package["destination"]["country"];
                             $postcode = $package["destination"]["postcode"];
+                            $city = $package["destination"]["city"];
+                            $address_1 = $package["destination"]["address"];
                             if ($country === null || $country === "") {
                                 if ($this->estimate_freight_cost_required === "yes") {
                                     $valid = false;
@@ -200,6 +202,9 @@ function logistra_robots_shipping_method_init()
                             $consignee->addChild('name', "Estimate freight");
                             $consignee->addChild('country', $country);
                             $consignee->addChild('postcode', strval($postcode));
+                            $consignee->addChild('phone', strval("12345678"));
+                            $consignee->addChild('contact-person', strval("Only for estimation"));
+                            $consignee->addChild('address1', $address_1);
 
                             $items = $consignment->addChild('items');
                             $item = $items->addChild('item');
@@ -207,6 +212,57 @@ function logistra_robots_shipping_method_init()
                             $item->addAttribute("amount", "1");
                             $item->addAttribute("weight", $weight_for_shipping);
                             $item->addAttribute("volume", strval($volume));
+                            $item->addAttribute("description", "Only for estimation");
+
+                            // Services
+                            $services = $consignment->addChild('services');
+
+                            // Spesific rules
+                            foreach ($shipping_method_options["services"] as $service) {
+                                if ($service->identifier == "dhl_express_customs_value") {
+                                    $export_settings = Logistra_Robots_Options::get_shipping_method_export_settings($rate["id"]);
+                                    // Fix for diff PHP version
+                                    $export_code = is_array($export_settings["termsOfDelivery"]) ? $export_settings["termsOfDelivery"]["code"] : $export_settings["termsOfDelivery"]->code;
+                                    if (empty($export_settings["customerNumber"]) || empty($export_code)) {
+                                        throw new Exception("Cant estimate freight when service dhl_express_customs_value is added but not valid export settings.");
+                                    }
+                                    $some_service = $services->addChild('service');
+                                    $some_service->addAttribute("id", $service->identifier);
+                                    $some_service->addChild("amount", $order_total);
+                                    $some_service->addChild("currency", strtolower(get_woocommerce_currency()));
+                                    $some_service->addChild("paid_by_custno", $export_settings["customerNumber"]);
+
+                                    $tod = $consignment->addChild('tod');
+                                    $tod->addAttribute("code", $export_code);
+                                    $tod->addAttribute("country", $country);
+                                    $tod->addAttribute("postcode", strval($postcode));
+                                    $tod->addAttribute("city", $city);
+                                } else if ($service->identifier == "dhl_express_electronic_invoice") {
+                                    $electronicInvoiceDHL = Logistra_Robots_Options::get_shipping_method_electronic_invoice_settings($rate["id"]);
+                                    // if (empty($priority_settings["priority"]->value)) {
+                                    //     throw new Exception("Cant estimate freight when service bring_priority is added but not valid priority settings.");
+                                    // }
+                                    $some_service = $services->addChild('service');
+                                    $some_service->addAttribute("id", $service->identifier);
+                                    $some_service->addChild("reason_for_export", $electronicInvoiceDHL['reasonForExport']);
+                                    $some_service->addChild("type_of_export", $electronicInvoiceDHL['typeOfExport']);
+                                    $some_service->addChild("other_remarks", $electronicInvoiceDHL['otherRemarks']);
+                                    $some_service->addChild("data", json_encode((object) array(
+                                        "items" =>  []
+                                    )));
+                                } else if ($service->identifier == "bring_priority") {
+                                    $priority_settings = Logistra_Robots_Options::get_shipping_method_priority_settings($rate["id"]);
+                                    if (empty($priority_settings["priority"]->value)) {
+                                        throw new Exception("Cant estimate freight when service bring_priority is added but not valid priority settings.");
+                                    }
+                                    $some_service = $services->addChild('service');
+                                    $some_service->addAttribute("id", $service->identifier);
+                                    $some_service->addAttribute("type", $priority_settings["priority"]->value);
+                                } else {
+                                    $some_service = $services->addChild('service');
+                                    $some_service->addAttribute("id", $service->identifier);
+                                }
+                            }
 
                             $output = $consignments->asXML();
                             if ($this->debug === "yes") {

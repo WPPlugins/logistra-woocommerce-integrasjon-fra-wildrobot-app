@@ -530,9 +530,11 @@ class Logistra_Robots_Consignment
             require_once plugin_dir_path(dirname(__FILE__)) .
                 'includes/class-logistra-robots-options.php';
             $export_settings = Logistra_Robots_Options::get_shipping_method_export_settings($args['shippingMethod']);
+            // FIX for diff PHP versions
+            $export_code = is_array($export_settings["termsOfDelivery"]) ? $export_settings["termsOfDelivery"]["code"] : $export_settings["termsOfDelivery"]->code;
             if (array_key_exists("termsOfDelivery", $export_settings)) {
                 $output["termsOfDelivery"] =  array(
-                    'code' => apply_filters("logistra-robots-consignment-terms-of-delivery", $export_settings["termsOfDelivery"]->code),
+                    'code' => apply_filters("logistra-robots-consignment-terms-of-delivery", $export_code),
                     'country' => $output["consignee"]["country"],
                     'postcode' => $output['consignee']['postcode'],
                     'city' => $output['consignee']['city'],
@@ -566,6 +568,9 @@ class Logistra_Robots_Consignment
                         $warningLabelsString = implode(", ", $electronicInvoiceDHLData["warnings"]);
                         $electronicInvoiceDHL["data"] = $electronicInvoiceDHLData["data"];
                         $electronicInvoiceDHL["otherRemarks"] = $warningLabelsString;
+                        $electronicInvoiceDHL["freight_cost"] = $electronicInvoiceDHLData["freight_cost"];
+                        $electronicInvoiceDHL["terms_of_payment"] = $electronicInvoiceDHLData["terms_of_payment"];
+                        $electronicInvoiceDHL["type_of_invoice"] = $electronicInvoiceDHLData["type_of_invoice"];
                         $output['transportDescription'] = $warningLabelsString;
                         $output["electronicInvoiceDHL"] = $electronicInvoiceDHL;
                         continue;
@@ -833,10 +838,26 @@ class Logistra_Robots_Consignment
                     $service->reason_for_export = $args["electronicInvoiceDHL"]['reasonForExport'];
                     $service->type_of_export = $args["electronicInvoiceDHL"]['typeOfExport'];
                     $service->other_remarks = $args["electronicInvoiceDHL"]['otherRemarks'];
+                    $service->freight_cost = $args["electronicInvoiceDHL"]['freight_cost'];
+                    $service->terms_of_payment = $args["electronicInvoiceDHL"]['terms_of_payment'];
+                    $service->type_of_invoice = $args["electronicInvoiceDHL"]['type_of_invoice'];
                     $data_object = (object) array(
                         "items" =>  $args["electronicInvoiceDHL"]['data']
                     );
                     $service->data = json_encode($data_object);
+                }
+            }
+            // If user has added a freight label with Lithium, we need to add it as a service so its properly labeled.
+            $lower_case_warning_labels = strtolower($args["electronicInvoiceDHL"]['otherRemarks']);
+            $labels = array("lithium", "ion", "pi967ii");
+            foreach ($labels as $label) {
+                if (strpos($lower_case_warning_labels, $label)  !== false) {
+                    array_push($consignmentArray["consignment"][0]->services["service"], (object) array(
+                        '_attributes' => array(
+                            'id' => "dhl_express_lithium_ion_pi967ii",
+                        )
+                    ));
+                    break;
                 }
             }
         }

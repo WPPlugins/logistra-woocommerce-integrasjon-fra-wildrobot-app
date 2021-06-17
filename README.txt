@@ -49,6 +49,25 @@ Features
 
 == Changelog ==
 
+= 4.4.5 = 
+* FIX dhl_express_lithium_ion_pi967ii indicator if warning label with "lithium", "ion", "pi967ii" is added.
+* FIX spelling. 
+
+= 4.4.4 = 
+* ADD New properties to Electronic invoice with DHL.
+* FIX Properly resolve unit value in Electronic invoice.
+
+= 4.4.3 = 
+* FIX Adjusted address1 in freight method.
+
+= 4.4.2 = 
+* FIX Export code not properly parsed for consignment
+
+= 4.4.1 = 
+* FIX DHL Electronic invoice properly resolves parent product description for variable products.
+* NEW More services supported for freight estimation.
+* FIX Better error messages
+
 = 4.4.0 = 
 * FIX DHL Electronic invoice now tries shipping descriptionm short description then long description to find product description for Eletronic invoice.
 
