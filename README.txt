@@ -48,6 +48,8 @@ Features
 1. Start sending orders from Woocommerce to Logistra either from Orders list (rememver to show actions) or from within the edit-order screen.
 
 == Changelog ==
+= 4.5.0 = 
+* NEW Send orders to transport will now NOT print allready printed orders. 
 
 = 4.4.5 = 
 * FIX dhl_express_lithium_ion_pi967ii indicator if warning label with "lithium", "ion", "pi967ii" is added.

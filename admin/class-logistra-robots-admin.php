@@ -267,14 +267,19 @@ class Logistra_Robots_Admin
         $logger = new WC_Logger();
         $context = ['source' => 'logistra-robots-bulk'];
         $logger->info('_________Startet bulk send ordre for transport______________', $context);
-        $logger->info(wc_print_r($post_ids, true), $context);
+        $logger->info('_________Ordre: ' . join(", ", $post_ids), $context);
 
         $processed_ids = [];
         $error_ids = [];
 
         foreach ($post_ids as $orderId) {
-
             try {
+                $order_sent = get_post_meta($orderId, "logistra-robots-sent", true) === "yes";
+                if ($order_sent) {
+                    $logger->info("Ordre ID: " . $orderId . " er allerede sendt. ", $context);
+                    $error_ids[] = $orderId;
+                    continue;
+                }
                 require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-consignment.php';
                 require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-backend.php';
 
