@@ -184,7 +184,8 @@ function logistra_robots_shipping_method_init()
                                 $servicePartnersObject = Logistra_Robots_Cargonizer::get_service_partners(
                                     $country,
                                     $postcode,
-                                    $shipping_method_options["carrier"]
+                                    $shipping_method_options["carrier"],
+                                    $shipping_method_options["productIdentifier"]
                                 );
                                 $bestMatch = $servicePartnersObject["servicePartners"][0];
 

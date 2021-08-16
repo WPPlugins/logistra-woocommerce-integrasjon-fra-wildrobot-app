@@ -767,7 +767,8 @@ class Ajax
             $service_partners = $logistra_cargonizer->get_service_partners(
                 $country,
                 $postcode,
-                $carrier
+                $carrier,
+                $freightProductId
             );
 
             // save transients

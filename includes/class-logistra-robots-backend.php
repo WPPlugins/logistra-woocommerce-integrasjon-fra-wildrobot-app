@@ -29,30 +29,9 @@ class Logistra_Robots_Backend
     private static $endpoint_consignments = '/cargonizer/shipment/create';
     private static $endpoint_picklist = '/cargonizer/picklist';
     private static $endpoint_picklist_generate = '/cargonizer/picklist-generate';
+    private static $helthjem_products = array("helthjem_ekspress_standard_mypack", "helthjem_hentepakke", "helthjem_standard_mypack", "helthjem_mypack", "helthjem_hentepakke_return");
 
-    public static function get_service_partners($country, $postcode, $carrier)
-    {
-        $token = get_option('logistra-robots-token-v1', null);
-        if ($token === null) {
-            throw new Exception("Ingen akksess token for Wildrobot server. Vennligst oppdater api nøkler for Cargonizer i innstillinger - Woocommerce - Logistra - API Nøkler.");
-        }
-        $response = wp_remote_post(self::logistra_backend_url() . self::$endpoint_service_partner, array(
-            'headers'     => array(
-                'Authorization' => "bearer " . $token,
-            ),
-            'bodu' => array(
-                'country'  => esc_html($country),
-                'postcode' => esc_html($postcode),
-                'carrier' => esc_html($carrier),
-            )
-        ));
-        $repsponseBody = wp_remote_retrieve_body($response);
-        $responeObject = json_decode($repsponseBody);
-        if (empty($responeObject->servicePartners)) {
-            $responeObject->servicePartners[0] = self::get_fallback_service_partner();
-        }
-        return $responeObject;
-    }
+
 
     public static function create_consignments($consignments)
     {

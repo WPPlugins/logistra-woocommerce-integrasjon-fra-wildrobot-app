@@ -233,9 +233,9 @@ class Logistra_Robots_Consignment
             $output["services"]  = $shipping_method_options["services"];
 
             /* servicePartner */
-            if ($args["orderId"] !== null && $shipping_method_options['carrier'] !== null) {
+            if ($args["orderId"] !== null && $shipping_method_options['carrier'] !== null && $shipping_method_options["productIdentifier"] !== null) {
                 $output["pickuppoint"] = get_post_meta($args["orderId"], '_shipping_service_partner', true);
-                $output["servicePartner"] = self::get_pickupoint_for_order($output["pickuppoint"], $shipping_method_options['carrier'], $args["orderId"]);
+                $output["servicePartner"] = self::get_pickupoint_for_order($output["pickuppoint"], $shipping_method_options['carrier'], $args["orderId"], $shipping_method_options["productIdentifier"]);
             }
         }
 
@@ -471,7 +471,7 @@ class Logistra_Robots_Consignment
                 // Not allready set, has order pickuoint and not planned on overrid
                 if (!array_key_exists("servicePartner", $output) && !empty($order_pickuppoint) && $args["pickuppoint"] === null) {
                     $output["pickuppoint"] = get_post_meta($args["orderId"], '_shipping_service_partner', true);
-                    $output["servicePartner"] = self::get_pickupoint_for_order($output["pickuppoint"], $carrier, $args["orderId"]);
+                    $output["servicePartner"] = self::get_pickupoint_for_order($output["pickuppoint"], $carrier, $args["orderId"], $output['transportProductIdentifier']);
                 }
             }
             // Override
@@ -479,13 +479,13 @@ class Logistra_Robots_Consignment
                 $output["pickuppoint"] = $args['pickuppoint'];
                 $postcode_pickuppoint = $args['postcode'] ? $args['postcode'] : $output["consignee"]["postcode"];
                 $country_pickuppoint =  $args['country'] ? $args['country'] : $output["consignee"]["country"];
-                $output["servicePartner"] = self::get_pickupoint($args['pickuppoint'], $carrier,  $country_pickuppoint, $postcode_pickuppoint);
+                $output["servicePartner"] = self::get_pickupoint($args['pickuppoint'], $carrier,  $country_pickuppoint, $postcode_pickuppoint, $output['transportProductIdentifier']);
             }
             // fallback
             if ($transportAgreement->requires_service_partner && !array_key_exists("servicePartner", $output)) {
                 $postcode_pickuppoint = $args['postcode'] ? $args['postcode'] : $output["consignee"]["postcode"];
                 $country_pickuppoint =  $args['country'] ? $args['country'] : $output["consignee"]["country"];
-                $output["servicePartner"] = self::get_pickupoint($args['pickuppoint'], $carrier, $country_pickuppoint, $postcode_pickuppoint);
+                $output["servicePartner"] = self::get_pickupoint($args['pickuppoint'], $carrier, $country_pickuppoint, $postcode_pickuppoint, $output['transportProductIdentifier']);
             }
         }
 
@@ -1013,12 +1013,12 @@ class Logistra_Robots_Consignment
         return esc_html($name);
     }
 
-    private static function get_pickupoint_for_order($selected_pickuppoint, $carrier, $orderId)
+    private static function get_pickupoint_for_order($selected_pickuppoint, $carrier, $orderId, $product)
     {
         $order = wc_get_order($orderId);
         $country = !empty($order->get_shipping_country()) ? $order->get_shipping_country() : $order->get_billing_country();
         $postcode = !empty($order->get_shipping_postcode()) ? $order->get_shipping_postcode() : $order->get_billing_postcode();
-        return self::get_pickupoint($selected_pickuppoint, $carrier, apply_filters('logistra_robots_parts_cosignee_country', "NO", $orderId, $country), $postcode);
+        return self::get_pickupoint($selected_pickuppoint, $carrier, apply_filters('logistra_robots_parts_cosignee_country', "NO", $orderId, $country), $postcode, $product);
     }
     private static function get_order_amounts($orderId)
     {
@@ -1032,15 +1032,17 @@ class Logistra_Robots_Consignment
         ];
     }
 
-    private static function get_pickupoint($selected_pickuppoint, $carrier, $country, $postcode)
+    private static function get_pickupoint($selected_pickuppoint, $carrier, $country, $postcode, $product)
     {
         $country = empty($country) ? apply_filters('logistra_robots_default_pickuppoint_country', "NO") : $country;
         require_once plugin_dir_path(dirname(__FILE__)) .
             'includes/class-logistra-robots-cargonizer.php';
+        // TODO
         $servicePartnersObject = Logistra_Robots_Cargonizer::get_service_partners(
             $country,
             $postcode,
-            $carrier
+            $carrier,
+            $product
         );
         $servicePartners = $servicePartnersObject["servicePartners"];
         $bestMatch = $servicePartners[0];
@@ -1055,15 +1057,15 @@ class Logistra_Robots_Consignment
     private static function get_print_time($printerInterval, $printTimeString)
     {
         // Calculate local time
-        $nowLocal = strToTime(current_time('mysql'));
+        $nowLocal = self::toLocalTime(strtotime(current_time('mysql')));
         switch ($printerInterval) {
             case 'time':
-                $printTimeDate = strtotime($printTimeString);
+                $printTimeDate = self::toLocalTime(strtotime($printTimeString));
                 $printTimeInFuture = $printTimeDate - $nowLocal > 0 ? true : false;
                 if ($printTimeInFuture) {
                     $printTime = $printTimeDate;
                 } else {
-                    $printTime = strToTime(' +1day', $printTimeDate);
+                    $printTime = strtotime(' +1day', $printTimeDate);
                 }
                 break;
             case 'manual':
@@ -1074,21 +1076,20 @@ class Logistra_Robots_Consignment
                 break;
         }
         // Print time must be UTC 
-        return self::localToUTCtime($printTime);/* + $diffUTC, */
+        return $printTime;/* + $diffUTC, */
     }
 
     private static function get_transfer_time($transferInterval, $transferTimeString, $printTime)
     {
-        $nowLocal = strToTime(current_time('mysql'));
+        $nowLocal = self::toLocalTime(strtotime(current_time('mysql')));
         switch ($transferInterval) {
             case 'time':
-                $transferTimeDate = strtotime($transferTimeString);
-                // $future = $nowLocal - $transferTimeDate ? false : true;
+                $transferTimeDate = self::toLocalTime(strtotime($transferTimeString));
                 $transferTimeAfterPrintTime = $transferTimeDate - $printTime > 0 ? true : false;
                 if ($transferTimeAfterPrintTime) {
                     $transferTime = $transferTimeDate;
                 } else {
-                    $transferTime = strToTime(' +1day', $transferTimeDate);
+                    $transferTime = strtotime(' +1day', $transferTimeDate);
                 }
                 break;
             case 'manual':
@@ -1102,9 +1103,9 @@ class Logistra_Robots_Consignment
                 break;
         }
         // Transfer time must be UTC 
-        return self::localToUTCtime($transferTime);
+        return $transferTime;
     }
-    private static function localToUTCtime($local)
+    private static function toLocalTime($local)
     {
         $nowLOCAL = strToTime(current_time('mysql'));
         $tz = date_default_timezone_get();

@@ -48,6 +48,11 @@ Features
 1. Start sending orders from Woocommerce to Logistra either from Orders list (rememver to show actions) or from within the edit-order screen.
 
 == Changelog ==
+
+= 4.6.0 = 
+* NEW / FIX New logic to find correct time. Please check your transfer and print times after this update.
+* NEW Helthjem now requires shopId and transportProduct in service partner request. 
+
 = 4.5.0 = 
 * NEW Send orders to transport will now NOT print allready printed orders. 
 

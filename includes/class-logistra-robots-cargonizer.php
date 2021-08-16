@@ -9,6 +9,8 @@ class Logistra_Robots_Cargonizer
     private static $endpoint_consignments = '/consignments.xml';
     private static $endpoint_consignment_cost = '/consignment_costs.xml';
     private static $endpoint_printers = '/printers.xml';
+    // helthjem_standard is just here for testing
+    private static $helthjem_products = array("helthjem_ekspress_standard_mypack", "helthjem_hentepakke", "helthjem_standard_mypack", "helthjem_mypack", "helthjem_hentepakke_return");
 
     public function __construct()
     {
@@ -44,18 +46,44 @@ class Logistra_Robots_Cargonizer
         return $data;
     }
 
-    public static function get_service_partners($country, $postcode, $carrier)
+    public static function get_service_partners($country, $postcode, $carrier, $product)
     {
         $transient_name = $country . '-' . $postcode . '-' . $carrier . '-logistra-robots';
+        // TODO REMOVE THIS
+        // delete_transient($transient_name);
         $transient = get_transient($transient_name);
         if (false === $transient || (array_key_exists('servicePartners', $transient) && $transient["servicePartners"] === null)) {
+            $logger = new WC_Logger();
+            $context = ['source' => 'logistra-robots-service-partners'];
             $api_key = get_option('logistra-robots-apikey', null);
             $sender_id = get_option('logistra-robots-senderid', null);
-            $response = wp_remote_get(add_query_arg(array(
+
+            $params = array(
                 'country'  => esc_html($country),
                 'postcode' => esc_html($postcode),
                 'carrier' => esc_html($carrier),
-            ), self::logistra_cargonizer_url() . self::$endpoint_service_partner), array(
+            );
+            // Handle helthjem spesific
+            if (in_array($product, self::$helthjem_products)) {
+
+                $helthjem_customer_consignee_number = get_transient('logistra-robots-helthjem-customer-consignee-number');
+                if (!$helthjem_customer_consignee_number) {
+                    $options = new Logistra_Robots_Options();
+                    $transport_agreement = $options::get_transport_agreement_for_shipping_method($product);
+                    $helthjem_customer_consignee_number =   $transport_agreement->ta_number;
+                    set_transient("logistra-robots-helthjem-customer-consignee-number", $helthjem_customer_consignee_number, 1 * MINUTE_IN_SECONDS);
+                }
+
+                if (!$helthjem_customer_consignee_number) {
+                    throw new Exception("Fra 1 September krever Helthjem kunde nummer ved utlveringssted forespørsel. Klarte ikke å finne ditt HeltHjem kundenummer.");
+                }
+                $params = array_merge($params, array(
+                    'product' => esc_html($product),
+                    'shop_id' => esc_html($helthjem_customer_consignee_number)
+                ));
+            }
+            $logger->info("URL => " . add_query_arg($params, self::logistra_cargonizer_url() . self::$endpoint_service_partner), $context);
+            $response = wp_remote_get(add_query_arg($params, self::logistra_cargonizer_url() . self::$endpoint_service_partner), array(
                 'headers'     => array(
                     'X-Cargonizer-Key' => $api_key,
                     'X-Cargonizer-Sender' => $sender_id,
@@ -66,11 +94,16 @@ class Logistra_Robots_Cargonizer
             $xml = simplexml_load_string($repsponseBody);
             $json = json_encode($xml);
             $data = json_decode($json, TRUE);
+
             if (array_key_exists('number', $data["service-partners"]["service-partner"])) {
                 $data["servicePartners"] = array(0 => $data["service-partners"]["service-partner"]);
             } else {
                 $data["servicePartners"] = $data["service-partners"]["service-partner"];
             }
+            // if (array_key_exists("errors", $data)) {
+            //     $logger->info(print_r($data["errors"], true), $context);
+            // }
+            $logger->info("Number of service partners: " . count($data["servicePartners"]), $context);
             unset($data["service-partners"]);
 
             set_transient($transient_name, $data, 7 * DAY_IN_SECONDS);

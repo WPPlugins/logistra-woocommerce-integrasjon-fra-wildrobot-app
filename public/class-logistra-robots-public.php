@@ -114,7 +114,8 @@ class Logistra_Robots_Public
 			$res = $logistra_cargonizer->get_service_partners(
 				$country,
 				$postcode,
-				$carrier_identifier
+				$carrier_identifier,
+				$freightProductId
 			);
 			if (empty($res["servicePartners"])) {
 				$service_partner_possible = false;
