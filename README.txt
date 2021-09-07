@@ -49,6 +49,12 @@ Features
 
 == Changelog ==
 
+= 4.7.0 = 
+* FIX Better PHP8 support
+* NEW Fallback servicepartner.
+* NEW FreightMethod hide if order value is below.
+
+
 = 4.6.0 = 
 * NEW / FIX New logic to find correct time. Please check your transfer and print times after this update.
 * NEW Helthjem now requires shopId and transportProduct in service partner request. 

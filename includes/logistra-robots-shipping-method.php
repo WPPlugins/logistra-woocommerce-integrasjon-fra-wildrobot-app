@@ -65,6 +65,8 @@ function logistra_robots_shipping_method_init()
                 $this->free_value        = $this->get_option('free_value');
                 $this->max_value_treshhold        = $this->get_option('max_value_treshhold');
                 $this->max_value        = $this->get_option('max_value');
+                $this->min_value        = $this->get_option('min_value');
+                $this->min_value_treshhold        = $this->get_option('min_value_treshhold');
                 $this->estimate_freight_cost        = $this->get_option('estimate_freight_cost');
                 $this->estimate_freight_cost_required        = $this->get_option('estimate_freight_cost_required');
                 $this->estimate_freight_cost_fixed        = $this->get_option('estimate_freight_cost_fixed');
@@ -360,6 +362,12 @@ function logistra_robots_shipping_method_init()
                             }
                         }
                     }
+                    if ($this->min_value_treshhold === "yes" && $order_total < floatval($this->min_value)) {
+                        if ($this->debug === "yes") {
+                            $logger->info("Fraktmetode fjernet fra valg fordi den er under  verdi. Total " . $order_total . " Max: " . floatval($this->min_value), $context);
+                        };
+                        $valid = false;
+                    }
 
                     if ($this->max_value_treshhold === "yes" && $order_total > floatval($this->max_value)) {
                         if ($this->debug === "yes") {
@@ -526,8 +534,29 @@ function logistra_robots_shipping_method_init()
                         'default'               => '0',
                         'desc_tip'              => true
                     ),
+                    'min_value_treshhold' => array(
+                        'title'                 => __('Skjul fraktmetode under beløp', 'logistra-robots'),
+                        'type'                  => 'checkbox',
+                        'class'                 => '',
+                        'css'                   => 'width: 16px; paddding-top: 10px;',
+                        'placeholder'           => '',
+                        'label'                 => __('Hvis valgt, skjules fraktmetoden dersom verdien av er under angitt beløp.', 'logistra-robots'),
+                        'description'           => __('Med denne instillingen kan du skjule fraktmetoden om ordren er under angitt verdi.', 'logistra-robots'),
+                        'default'               => 'no',
+                        'desc_tip'              => true,
+                        'custom_attributes'     => array(),
+                        'disabled'              => false,
+                    ),
+                    'min_value' => array(
+                        'title'                 => __('Skjul fraktmetoden om ordren er under (' . get_option('woocommerce_currency') . ')', 'logistra-robots'),
+                        'type'                  => 'number',
+                        'placeholder'           => '',
+                        'description'           => "Dersom verdien av ordren er under dette tallet vil ikke fraktmetoden bli tilgjengelig for kunde.",
+                        'default'               => '0',
+                        'desc_tip'              => true
+                    ),
                     'max_value_treshhold' => array(
-                        'title'                 => __('Skjul fraktmetode', 'logistra-robots'),
+                        'title'                 => __('Skjul fraktmetode over beløp', 'logistra-robots'),
                         'type'                  => 'checkbox',
                         'class'                 => '',
                         'css'                   => 'width: 16px; paddding-top: 10px;',

@@ -1223,6 +1223,9 @@ class Ajax
         $sanitized = sanitize_textarea_field($_REQUEST[$requestVariableName]);
         $stripped = stripcslashes($sanitized);
         $decodedArray = json_decode($stripped);
+        if (is_object($decodedArray)) {
+            $decodedArray = json_decode($stripped, true);
+        }
         $array = [];
         foreach ($decodedArray as $key => $value) {
             $stripped_key = is_string($key) ? stripcslashes($key) : $key;
@@ -1251,6 +1254,7 @@ class Ajax
             if ($last_error !== "No error") {
                 throw new Exception($last_error);
             }
+            return $variable;
         }
         // parse object
         if (substr($variable, 0, 1) === "{" && substr($variable, strlen($variable) - 1, 1) === "}") {
@@ -1264,6 +1268,7 @@ class Ajax
             if ($last_error !== "No error") {
                 throw new Exception($last_error);
             }
+            return $variable;
         }
         if (
             $variable === 'null' ||

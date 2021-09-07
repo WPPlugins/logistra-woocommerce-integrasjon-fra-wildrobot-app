@@ -66,15 +66,15 @@ class Logistra_Robots_Cargonizer
             // Handle helthjem spesific
             if (in_array($product, self::$helthjem_products)) {
 
-                $helthjem_customer_consignee_number = get_transient('logistra-robots-helthjem-customer-consignee-number');
-                if (!$helthjem_customer_consignee_number) {
+                $helthjem_customer_consignee_number = get_option('logistra-robots-helthjem-customer-consignee-number', null);
+                if ($helthjem_customer_consignee_number === null) {
                     $options = new Logistra_Robots_Options();
                     $transport_agreement = $options::get_transport_agreement_for_shipping_method($product);
                     $helthjem_customer_consignee_number =   $transport_agreement->ta_number;
-                    set_transient("logistra-robots-helthjem-customer-consignee-number", $helthjem_customer_consignee_number, 1 * MINUTE_IN_SECONDS);
+                    update_option('logistra-robots-helthjem-customer-consignee-number', $helthjem_customer_consignee_number);
                 }
 
-                if (!$helthjem_customer_consignee_number) {
+                if ($helthjem_customer_consignee_number === null) {
                     throw new Exception("Fra 1 September krever Helthjem kunde nummer ved utlveringssted forespørsel. Klarte ikke å finne ditt HeltHjem kundenummer.");
                 }
                 $params = array_merge($params, array(
@@ -95,18 +95,25 @@ class Logistra_Robots_Cargonizer
             $json = json_encode($xml);
             $data = json_decode($json, TRUE);
 
-            if (array_key_exists('number', $data["service-partners"]["service-partner"])) {
-                $data["servicePartners"] = array(0 => $data["service-partners"]["service-partner"]);
-            } else {
-                $data["servicePartners"] = $data["service-partners"]["service-partner"];
+            if (is_array($data) && array_key_exists('service-partners', $data) && array_key_exists('service-partner', $data['service-partners'])) {
+                if (array_key_exists('number', $data["service-partners"]["service-partner"])) {
+                    $data["servicePartners"] = array(0 => $data["service-partners"]["service-partner"]);
+                } else {
+                    $data["servicePartners"] = $data["service-partners"]["service-partner"];
+                }
             }
-            // if (array_key_exists("errors", $data)) {
-            //     $logger->info(print_r($data["errors"], true), $context);
-            // }
-            $logger->info("Number of service partners: " . count($data["servicePartners"]), $context);
+
+            if (array_key_exists("errors", $data)) {
+                $logger->info(print_r($data["errors"], true), $context);
+            }
             unset($data["service-partners"]);
 
-            set_transient($transient_name, $data, 7 * DAY_IN_SECONDS);
+            if (!empty($data["servicePartners"])) {
+                $logger->info("Number of service partners: " . count($data["servicePartners"]), $context);
+                set_transient($transient_name, $data, 7 * DAY_IN_SECONDS);
+            } else {
+                $data["servicePartners"] = self::get_fallback_service_partner();
+            }
         } else {
             $data = $transient;
         }
@@ -152,14 +159,14 @@ class Logistra_Robots_Cargonizer
 
     private static function get_fallback_service_partner()
     {
-        return (object) [
+        return array(0 => [
             "customer-number" => esc_html('00098287279'),
             'number'          => esc_html('0413898'),
             'name'            => esc_html('Postens Godssenter'),
             'country'         => esc_html('NO'),
             'postcode'        => esc_html('0068'),
             'city'            => esc_html('Oslo'),
-        ];
+        ]);
     }
 
     private static function is_test()

@@ -150,7 +150,7 @@ class Logistra_Robots_Backend
 
     public static function use_test_backend()
     {
-        $test_sites = apply_filters("logistra-robots-test-sites", array("192.168.99.100", "localhost:8000"));
+        $test_sites = apply_filters("logistra-robots-test-sites", array("192.168.99.100", "localhost:8000", "localhost:8002"));
         $current_site = get_permalink(wc_get_page_id('shop'));
         $is_test = false;
         foreach ($test_sites as $site) {
