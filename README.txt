@@ -3,10 +3,10 @@ Contributors: robertosnap
 Donate link: https://wildrobot.app
 Tags: Cargonizer, Logistra, WildRobot, Frakt, Fraktguide, Bring, Postnord, Posten, helthjem, DHL Express, Schenker, Nor Lines, Ramberg Transport, Toten Transport
 Requires at least: 5.1
-Tested up to: 5.6.2
+Tested up to: 5.8
 Stable tag: 5.3
 WC requires at least: 3.0.0
-WC tested up to: 5.0.0
+WC tested up to: 5.6.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -48,6 +48,9 @@ Features
 1. Start sending orders from Woocommerce to Logistra either from Orders list (rememver to show actions) or from within the edit-order screen.
 
 == Changelog ==
+
+= 4.8.0 =
+* NEW Delivering(sending) when order changes status to completed will now check if it has been delivered(sent) before and dont resend the order.
 
 = 4.7.4 =
 * NEW MAJOR Toggle freight method availability based on product shipping class.

@@ -341,7 +341,8 @@ class Logistra_Robots_Admin
     public function send_order($order_id)
     {
         $send_order_on_complete_order = get_option('logistra-robots-setting-send-consignment-on-complete-order', null) === 'yes';
-        if ($send_order_on_complete_order) {
+        $sent_before = get_post_meta($order_id, "logistra-robots-sent", true) === "yes";
+        if ($send_order_on_complete_order && !$sent_before) {
             try {
                 $logger = new WC_Logger();
                 $context = ['source' => 'logistra-robots-send'];
