@@ -75,6 +75,8 @@ function logistra_robots_shipping_method_init()
                 $this->estimate_freight_cost_volume        = $this->get_option('estimate_freight_cost_volume');
                 $this->debug        = $this->get_option('debug');
                 $this->coupon_free_freight        = $this->get_option('coupon_free_freight');
+                $this->exclude_classes        = $this->get_option('exclude_classes');
+                $this->require_classes        = $this->get_option('require_classes');
 
                 // Save settings in admin if you have any defined
                 add_action('woocommerce_update_options_shipping_' . $this->id, array($this, 'process_admin_options'));
@@ -116,17 +118,35 @@ function logistra_robots_shipping_method_init()
                     }
                 }
 
+                $product_factory = new WC_Product_Factory();
+                foreach ($package['contents'] as $product) {
+                    if ($this->exclude_classes) {
+                        $_product = $product_factory->get_product($product['product_id']);
+                        $shipping_class_id = $_product->get_shipping_class_id();
+                        if (!empty($shipping_class_id)) {
+                            if (in_array($shipping_class_id, $this->exclude_classes)) {
+                                $valid = false;
+                            }
+                        }
+                    }
+                    if ($this->require_classes) {
+                        $_product = $product_factory->get_product($product['product_id']);
+                        $shipping_class_id = $_product->get_shipping_class_id();
+                        if (empty($shipping_class_id)) {
+                            $valid = false;
+                        } else if (!in_array($shipping_class_id, $this->require_classes)) {
+                            $valid = false;
+                        }
+                    }
+                }
+
                 // If shp still valid lets calc value of order
                 if ($valid) {
                     // calculate order total
                     $order_total = 0;
-                    foreach ($package['contents'] as $product) {
 
+                    foreach ($package['contents'] as $product) {
                         $order_total = $order_total + $product['line_subtotal'];
-                        // Changed calculation, this should probably be removed
-                        // if ($this->tax_status === "taxable") {
-                        //     $order_total = $order_total + $product['line_subtotal_tax'];
-                        // }
                         $order_total = $order_total + $product['line_subtotal_tax'];
                     }
 
@@ -445,6 +465,11 @@ function logistra_robots_shipping_method_init()
 
             function settings()
             {
+                $shipping_classes = WC()->shipping()->get_shipping_classes();
+                $shipping_classes_options = [];
+                foreach ($shipping_classes as $shipping_class) {
+                    $shipping_classes_options[$shipping_class->term_id] = $shipping_class->name;
+                }
                 return array(
                     'title' => array(
                         'title' => __('Tittel', 'logistra-robots'),
@@ -474,6 +499,24 @@ function logistra_robots_shipping_method_init()
                         'placeholder'           => '',
                         'description'           => "Pris for fraktmetoden.",
                         'default'               => '0',
+                        'desc_tip'              => true
+                    ),
+                    'exclude_classes' => array(
+                        'title'                 => __('Eksluder fraktklasser', 'logistra-robots'),
+                        'type'                  => 'multiselect',
+                        'description'           => __('Hvis du velger klasser her, vil fraktmetoden bli fjernet i handlekurven og utsjekk dersom et av produktene har denne klassen. For å fjerne markering, hold inne CTRL (Windows/Linux) / Command (MacOS) og klikk med musen.', 'logistra-robots'),
+                        'class'                 => 'wc-enhanced-select',
+                        'default'               => [],
+                        'options'               => $shipping_classes_options,
+                        'desc_tip'              => true
+                    ),
+                    'require_classes' => array(
+                        'title'                 => __('Påkrev fraktklasser', 'logistra-robots'),
+                        'type'                  => 'multiselect',
+                        'description'           => __('Hvis du velger klasser her vil fraktmetoden kun bli synlig dersom alle produktene i handlekurven har en av disse klassene. For å fjerne markering, hold inne CTRL (Windows/Linux) / Command (MacOS) og klikk med musen.', 'logistra-robots'),
+                        'class'                 => 'wc-enhanced-select',
+                        'default'               => [],
+                        'options'               => $shipping_classes_options,
                         'desc_tip'              => true
                     ),
                     'weight_controlled' => array(

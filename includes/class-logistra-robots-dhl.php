@@ -210,7 +210,7 @@ function get_dhl_electronic_invoice_data($orderId)
         }
 
         array_push($data, [
-            "description" => apply_filters("logistra_robots_dhl_electronic_invoice_description", $product_description_for_export, $orderId, $productId),
+            "description" => apply_filters("logistra_robots_dhl_electronic_invoice_description", esc_html($product_description_for_export), $orderId, $productId),
             "commodity_code" => apply_filters("logistra_robots_dhl_electronic_invoice_commodity_code", $commodity_code, $orderId, $productId),
             "quantity" => apply_filters("logistra_robots_dhl_electronic_invoice_quantity", $quantity, $orderId, $productId),
             "unit_value" => apply_filters("logistra_robots_dhl_electronic_invoice_unit_value", $unit_value, $orderId, $productId),

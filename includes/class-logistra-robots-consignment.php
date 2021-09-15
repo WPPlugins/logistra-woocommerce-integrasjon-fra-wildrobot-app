@@ -512,6 +512,7 @@ class Logistra_Robots_Consignment
         // Make sure test variables are set correctly
         require_once plugin_dir_path(dirname(__FILE__)) .
             'includes/class-logistra-robots-utils.php';
+        // TODO - ADD THIS BACK INN
         if (Logistra_Robots_Utils::is_test()) {
             $output['transferNow'] = false;
             $output['transferTime'] = strtotime('+59 year');
@@ -571,7 +572,9 @@ class Logistra_Robots_Consignment
                         $electronicInvoiceDHL["freight_cost"] = $electronicInvoiceDHLData["freight_cost"];
                         $electronicInvoiceDHL["terms_of_payment"] = $electronicInvoiceDHLData["terms_of_payment"];
                         $electronicInvoiceDHL["type_of_invoice"] = $electronicInvoiceDHLData["type_of_invoice"];
-                        $output['transportDescription'] = $warningLabelsString;
+                        if (!empty($warningLabelsString)) {
+                            $output['transportDescription'] = $warningLabelsString;
+                        }
                         $output["electronicInvoiceDHL"] = $electronicInvoiceDHL;
                         continue;
                     }

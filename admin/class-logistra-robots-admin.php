@@ -326,7 +326,7 @@ class Logistra_Robots_Admin
 
     public function bulk_actions_send_order_transport($actions)
     {
-        $actions['send_order_transport'] = __('Send ordre med transport', 'logistra-robots');
+        $actions['send_order_transport'] = __('Send via Cargonizer', 'logistra-robots');
         return $actions;
     }
 

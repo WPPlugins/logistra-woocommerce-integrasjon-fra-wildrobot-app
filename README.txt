@@ -12,7 +12,7 @@ License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
 Logistra Cargonizer integration for Woocommerce. Freigt administration and print shipping labels from Woocommerce. Requires API key from Logistra that you can get here: https://logistra.no/
 
-[DOCUMENTATION](https://www.wildrobot.app)
+[DOCUMENTATION](https://intercom.help/robots-will-take-over-the-world-as/nb)
 
 == Description ==
 
@@ -49,11 +49,25 @@ Features
 
 == Changelog ==
 
+= 4.7.4 =
+* NEW MAJOR Toggle freight method availability based on product shipping class.
+
+= 4.7.3 =
+* FIX DHL Electronic invoice handle freight with no warning labels correctly.
+* FIX DHL Eletronic invoice strip html from description
+
+= 4.7.2 =
+* NEW Added services postnord_temp_control and postnord_id_check.
+* FIX Removed delete account as it led to unintended deletion.
+* NEW Added link to documentation. 
+
+= 4.7.1 =
+* CHANGE Changed text on buttons and bulk send orders.
+
 = 4.7.0 = 
 * FIX Better PHP8 support
 * NEW Fallback servicepartner.
 * NEW FreightMethod hide if order value is below.
-
 
 = 4.6.0 = 
 * NEW / FIX New logic to find correct time. Please check your transfer and print times after this update.
