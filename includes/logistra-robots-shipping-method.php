@@ -489,8 +489,8 @@ function logistra_robots_shipping_method_init()
                         'class'                 => 'wc-enhanced-select',
                         'default'               => 'taxable',
                         'options'               => array(
-                            'taxable'               => __('Fraktpris angitt inkl. mva.', 'logistra-robots'),
-                            'none'                  => _x('Fraktpris angitt eks. mva', 'Tax status', 'logistra-robots')
+                            'taxable'               => __('Avgiftspliktig', 'logistra-robots'),
+                            'none'                  => _x('Ingen', 'Tax status', 'logistra-robots')
                         )
                     ),
                     'cost' => array(

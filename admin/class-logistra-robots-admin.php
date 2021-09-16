@@ -342,8 +342,10 @@ class Logistra_Robots_Admin
     {
         $send_order_on_complete_order = get_option('logistra-robots-setting-send-consignment-on-complete-order', null) === 'yes';
         $sent_before = get_post_meta($order_id, "logistra-robots-sent", true) === "yes";
-        if ($send_order_on_complete_order && !$sent_before) {
+        $sent_recently = get_transient("logistra-robots-sent-recently-" . $order_id);
+        if ($send_order_on_complete_order && !$sent_before && !$sent_recently) {
             try {
+                set_transient('logistra-robots-sent-recently-' . $order_id, 'yes', 100);
                 $logger = new WC_Logger();
                 $context = ['source' => 'logistra-robots-send'];
                 require_once plugin_dir_path(dirname(__FILE__)) . 'includes/class-logistra-robots-consignment.php';
