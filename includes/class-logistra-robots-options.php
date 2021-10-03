@@ -135,6 +135,10 @@ class Logistra_Robots_Options
     public static function get_transport_services_for_shipping_method($shipping_method_id, $shipping_method_instance_id)
     {
         $option = get_option('logistra-robots-shipping-relation-services-' . $shipping_method_id . ':' . $shipping_method_instance_id, null);
+        // REVIEW - Can one do this, performance and useage
+        foreach ($option as $key => $value) {
+            $option[$key] = is_array($value) ? $value : (array) $value;
+        }
         return $option;
     }
 

@@ -242,7 +242,7 @@ function logistra_robots_shipping_method_init()
 
                             // Spesific rules
                             foreach ($shipping_method_options["services"] as $service) {
-                                if ($service->identifier == "dhl_express_customs_value") {
+                                if ($service["identifier"] == "dhl_express_customs_value") {
                                     $export_settings = Logistra_Robots_Options::get_shipping_method_export_settings($rate["id"]);
                                     // Fix for diff PHP version
                                     $export_code = is_array($export_settings["termsOfDelivery"]) ? $export_settings["termsOfDelivery"]["code"] : $export_settings["termsOfDelivery"]->code;
@@ -250,7 +250,7 @@ function logistra_robots_shipping_method_init()
                                         throw new Exception("Cant estimate freight when service dhl_express_customs_value is added but not valid export settings.");
                                     }
                                     $some_service = $services->addChild('service');
-                                    $some_service->addAttribute("id", $service->identifier);
+                                    $some_service->addAttribute("id", $service["identifier"]);
                                     $some_service->addChild("amount", $order_total);
                                     $some_service->addChild("currency", strtolower(get_woocommerce_currency()));
                                     $some_service->addChild("paid_by_custno", $export_settings["customerNumber"]);
@@ -260,30 +260,30 @@ function logistra_robots_shipping_method_init()
                                     $tod->addAttribute("country", $country);
                                     $tod->addAttribute("postcode", strval($postcode));
                                     $tod->addAttribute("city", $city);
-                                } else if ($service->identifier == "dhl_express_electronic_invoice") {
+                                } else if ($service["identifier"] == "dhl_express_electronic_invoice") {
                                     $electronicInvoiceDHL = Logistra_Robots_Options::get_shipping_method_electronic_invoice_settings($rate["id"]);
                                     // if (empty($priority_settings["priority"]->value)) {
                                     //     throw new Exception("Cant estimate freight when service bring_priority is added but not valid priority settings.");
                                     // }
                                     $some_service = $services->addChild('service');
-                                    $some_service->addAttribute("id", $service->identifier);
+                                    $some_service->addAttribute("id", $service["identifier"]);
                                     $some_service->addChild("reason_for_export", $electronicInvoiceDHL['reasonForExport']);
                                     $some_service->addChild("type_of_export", $electronicInvoiceDHL['typeOfExport']);
                                     $some_service->addChild("other_remarks", $electronicInvoiceDHL['otherRemarks']);
                                     $some_service->addChild("data", json_encode((object) array(
                                         "items" =>  []
                                     )));
-                                } else if ($service->identifier == "bring_priority") {
+                                } else if ($service["identifier"] == "bring_priority") {
                                     $priority_settings = Logistra_Robots_Options::get_shipping_method_priority_settings($rate["id"]);
                                     if (empty($priority_settings["priority"]->value)) {
                                         throw new Exception("Cant estimate freight when service bring_priority is added but not valid priority settings.");
                                     }
                                     $some_service = $services->addChild('service');
-                                    $some_service->addAttribute("id", $service->identifier);
+                                    $some_service->addAttribute("id", $service["identifier"]);
                                     $some_service->addAttribute("type", $priority_settings["priority"]->value);
                                 } else {
                                     $some_service = $services->addChild('service');
-                                    $some_service->addAttribute("id", $service->identifier);
+                                    $some_service->addAttribute("id", $service["identifier"]);
                                 }
                             }
 
@@ -362,7 +362,7 @@ function logistra_robots_shipping_method_init()
                             $has_cost = true;
                         } else if ($notice && $almost_value > 0 &&  $order_total >= floatval($this->free_value) - $almost_value) {
                             wc_clear_notices();
-                            $message = apply_filters('logistra_robots_free_freight_message', sprintf(__('%s kr fra fraktfri levering. <a href="%s">Fortsett å handle</a>', 'logistra-robots'), floatval($this->free_value) - $order_total, wc_get_page_permalink("shop")));
+                            $message = apply_filters('logistra_robots_free_freight_message', sprintf(__('%s kr fra fraktfri levering. <a href="%s">Fortsett å handle</a>', 'logistra-robots'), round(floatval($this->free_value) - $order_total, 0, PHP_ROUND_HALF_UP), wc_get_page_permalink("shop")));
                             wc_add_notice($message, 'notice');
                         }
                     }

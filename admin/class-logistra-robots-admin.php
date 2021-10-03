@@ -390,7 +390,8 @@ class Logistra_Robots_Admin
     public function robots_logistra_submenu_page()
     {
         add_submenu_page('woocommerce', 'Transport', 'Transport', 'manage_options', admin_url('admin.php?page=wc-settings&tab=logistra_robots_tab'));
-        // TODO - Add this add_submenu_page('woocommerce', 'Transport booking', 'Transport opphenting', 'manage_options', "transport-booking", [$this, 'robots_logistra_trasnport_booking_page']);
+        // TODO - Add this 
+        // add_submenu_page('woocommerce', 'Transport booking', 'Transport opphenting', 'manage_options', "transport-booking", [$this, 'robots_logistra_trasnport_booking_page']);
     }
 
     public function robots_logistra_trasnport_booking_page()

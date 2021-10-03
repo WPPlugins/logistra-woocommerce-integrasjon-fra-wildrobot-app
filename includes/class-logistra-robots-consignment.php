@@ -230,7 +230,7 @@ class Logistra_Robots_Consignment
             $output["transferTime"] = self::get_transfer_time($output['transferInterval'], $transferTime, $output['printTime']);
 
             /* Services */
-            $output["services"]  = $shipping_method_options["services"];
+            $output["services"]  = (array) $shipping_method_options["services"];
 
             /* servicePartner */
             if ($args["orderId"] !== null && $shipping_method_options['carrier'] !== null && $shipping_method_options["productIdentifier"] !== null) {
@@ -555,7 +555,10 @@ class Logistra_Robots_Consignment
         if ($output["transportProductIdentifier"] === "dhl_express_worldwide_nondoc") {
             if ($output["services"] !== null) {
                 foreach ($output["services"] as $service) {
-                    if ($service->identifier === "dhl_express_electronic_invoice") {
+                    if (!is_array($service)) {
+                        $service = (array) $service;
+                    }
+                    if ($service["identifier"] === "dhl_express_electronic_invoice") {
                         if (empty($args["orderId"])) {
                             throw new Exception('Leveranser med DHL Express Worldwide (nondoc) og dhl_express_electronic_invoice må genereres fra en ordre');
                         }
@@ -583,14 +586,17 @@ class Logistra_Robots_Consignment
         }
         if ($output["services"] !== null) {
             foreach ($output["services"] as $service) {
-                if ($service->identifier === "bring_priority") {
+                if (!is_array($service)) {
+                    $service = (array) $service;
+                }
+                if ($output["services"] === "bring_priority") {
                     if ($args['shippingMethod'] === null) {
                         throw new Exception('Leveranser med tjensten prioritet må angis med prioritetsnivå');
                     }
                     require_once plugin_dir_path(dirname(__FILE__)) .
                         'includes/class-logistra-robots-options.php';
                     $priority_settings = Logistra_Robots_Options::get_shipping_method_priority_settings($args['shippingMethod']);
-                    $service->user_values = $priority_settings["priority"];
+                    $service["user_values"] = $priority_settings["priority"];
                 }
             }
         }
@@ -757,51 +763,43 @@ class Logistra_Robots_Consignment
         // Services
         $serviceArray = array();
         foreach ($args['services'] as $service) {
-            if (is_array($service)) {
-                // wildrobot_booking_request
-                if ($service['identifier'] === "wildrobot_booking_request") {
-                    $consignmentArray["consignment"][0]->booking_request = true;
-                    continue;
-                }
-                // bring_priority
-                if ($service['identifier'] === "bring_priority") {
-                    array_push($serviceArray, (object) array(
-                        '_attributes' => array(
-                            'id' => $service['identifier'],
-                            'type' =>  $service['user_values']->value
-                        )
-                    ));
-                    continue;
-                }
-                // Add all services to consignment
+            if (!is_array($service)) {
+                $service = (array) $service;
+            }
+            // wildrobot_booking_request
+            if ($service['identifier'] === "wildrobot_booking_request") {
+                $consignmentArray["consignment"][0]->booking_request = true;
+                continue;
+            }
+            // bring_priority
+            if ($service['identifier'] === "bring_priority") {
                 array_push($serviceArray, (object) array(
                     '_attributes' => array(
                         'id' => $service['identifier'],
+                        'type' =>  $service['user_values']->value
                     )
                 ));
-            } else {
-                // wildrobot_booking_request
-                if ($service->identifier === "wildrobot_booking_request") {
-                    $consignmentArray["consignment"][0]->booking_request = true;
-                    continue;
-                }
-                // bring_priority
-                if ($service->identifier === "bring_priority") {
-                    array_push($serviceArray, (object) array(
-                        '_attributes' => array(
-                            'id' => $service->identifier,
-                            'type' =>  $service->user_values->value
-                        )
-                    ));
-                    continue;
-                }
-                // Add all services to consignment
+                continue;
+            }
+            // dhl_express_pickup
+            if ($service['identifier'] === "dhl_express_pickup") {
                 array_push($serviceArray, (object) array(
                     '_attributes' => array(
-                        'id' => $service->identifier,
+                        'id' => $service['identifier'],
+                        'pickup_time' =>  $service['pickup_time'],
+                        'pickup_location' =>  $service['pickup_location'],
+                        'pickup_location_close_time' =>  $service['pickup_location_close_time'],
+                        'pickup_instruction' =>  $service['pickup_instruction'],
                     )
                 ));
+                continue;
             }
+            // Add all services to consignment
+            array_push($serviceArray, (object) array(
+                '_attributes' => array(
+                    'id' => $service['identifier'],
+                )
+            ));
         }
         $consignmentArray["consignment"][0]->services["service"] =  $serviceArray;
 
@@ -848,6 +846,7 @@ class Logistra_Robots_Consignment
                         "items" =>  $args["electronicInvoiceDHL"]['data']
                     );
                     $service->data = json_encode($data_object);
+                    break;
                 }
             }
             // If user has added a freight label with Lithium, we need to add it as a service so its properly labeled.
@@ -864,7 +863,6 @@ class Logistra_Robots_Consignment
                 }
             }
         }
-
 
         return apply_filters('logistra-robots-consignment', $consignmentArray);
     }

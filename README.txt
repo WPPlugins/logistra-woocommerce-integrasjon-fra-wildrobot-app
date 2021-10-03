@@ -49,6 +49,10 @@ Features
 
 == Changelog ==
 
+= 4.9.0 =
+* NEW Book DHL pickups from override delivery.
+* FIX Problem parsing services in some different PHP enviorments. 
+
 = 4.8.1 =
 * NEW Delivering(sending) when order changes status to completed will now check if it has been delivered(sent) before and dont resend the order (in-memory check).
 * FIX Adjust tax text on shipping method
