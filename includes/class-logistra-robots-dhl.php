@@ -209,8 +209,9 @@ function get_dhl_electronic_invoice_data($orderId)
             }
         }
 
+        $trimmed_product_description = trim(preg_replace('/ +/', ' ', preg_replace('/[^A-Za-z0-9 ]/', ' ', urldecode(html_entity_decode(strip_tags($product_description_for_export))))));
         array_push($data, [
-            "description" => apply_filters("logistra_robots_dhl_electronic_invoice_description", esc_html($product_description_for_export), $orderId, $productId),
+            "description" => apply_filters("logistra_robots_dhl_electronic_invoice_description", $trimmed_product_description, $orderId, $productId),
             "commodity_code" => apply_filters("logistra_robots_dhl_electronic_invoice_commodity_code", $commodity_code, $orderId, $productId),
             "quantity" => apply_filters("logistra_robots_dhl_electronic_invoice_quantity", $quantity, $orderId, $productId),
             "unit_value" => apply_filters("logistra_robots_dhl_electronic_invoice_unit_value", $unit_value, $orderId, $productId),
@@ -230,7 +231,7 @@ function get_dhl_electronic_invoice_data($orderId)
     }
     return [
         "data" => $data,
-        "warnings" => $warnings,
+        "warnings" => array_unique($warnings),
         "freight_cost" => $freight_cost,
         "terms_of_payment" => $terms_of_payment,
         "type_of_invoice" => $type_of_invoice,

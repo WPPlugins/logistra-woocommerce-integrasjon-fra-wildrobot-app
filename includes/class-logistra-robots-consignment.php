@@ -165,6 +165,9 @@ class Logistra_Robots_Consignment
 
         $output = array();
 
+        $logger = new WC_Logger();
+        $context = ['source' => 'logistra-robots-send-order-from-shipping-method'];
+
         // All variables set her may be overriden later if args provided
         if ($args['shippingMethod'] !== null) {
             require_once plugin_dir_path(dirname(__FILE__)) .
@@ -194,6 +197,9 @@ class Logistra_Robots_Consignment
             if ($shipping_method_options["productIdentifier"] !== null) {
                 $output['transportProductIdentifier'] = $shipping_method_options["productIdentifier"];
             }
+
+
+            $logger->info("Ordre: " . $args['orderId'] . " tilsvarer fraktprodukt (for overkjørelse): " . $shipping_method_options["productIdentifier"], $context);
 
             /* print */
             $shippingMethodSpesificPrinter = ($shipping_method_options['printer'] !== null && $shipping_method_options['printer'] !== "");
@@ -509,16 +515,6 @@ class Logistra_Robots_Consignment
             $output["verification"] = $args['verification'];
         }
 
-        // Make sure test variables are set correctly
-        require_once plugin_dir_path(dirname(__FILE__)) .
-            'includes/class-logistra-robots-utils.php';
-        // TODO - ADD THIS BACK INN
-        if (Logistra_Robots_Utils::is_test()) {
-            $output['transferNow'] = false;
-            $output['transferTime'] = strtotime('+59 year');
-        }
-
-
         // Handle spesific delivery cases
         // dhl_express_worldwide_nondoc
         if ($output["transportProductIdentifier"] === "dhl_express_worldwide_nondoc") {
@@ -601,6 +597,17 @@ class Logistra_Robots_Consignment
             }
         }
 
+        // Make sure test variables are set correctly
+        require_once plugin_dir_path(dirname(__FILE__)) .
+            'includes/class-logistra-robots-utils.php';
+        // TODO - ADD THIS BACK INN
+        if (Logistra_Robots_Utils::is_test()) {
+            $output['transferNow'] = false;
+            $output['transferTime'] = strtotime('+59 year');
+        }
+
+        $logger->info("Ordre: " . $args['orderId'] . " tilsvarer fraktprodukt (etter overkjørelse): " . $output['transportProductIdentifier'], $context);
+        $logger->info("===========================================", $context);
         // $json = self::create_json_consignment();
         return $output;
     }
@@ -959,6 +966,9 @@ class Logistra_Robots_Consignment
         $shipping_methods = $order->get_shipping_methods();
         foreach ($shipping_methods as $shipping_method) {
             $args['shippingMethod'] = $shipping_method;
+            $logger = new WC_Logger();
+            $context = ['source' => 'logistra-robots-send-order-from-shipping-method'];
+            $logger->info("Ordre: " . $args['orderId'] . " tilsvarer fraktmetode " . $shipping_method->get_method_title() . " (" . $shipping_method->get_method_id()  . ":" . $shipping_method->get_instance_id() . ")", $context);
             break; // TODO - Handle multiple shipping methods
         }
         return self::create_consignment($args);

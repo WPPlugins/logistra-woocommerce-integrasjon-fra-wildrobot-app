@@ -105,7 +105,7 @@ class Logistra_Robots_Admin
         add_action('wpo_wcpdf_after_document_label', [$this, 'logistra_robots_packing_slip_qr_code'], 10, 2);
     }
 
-    function wcpdf_custom_mm_page_size($paper_format, $template_type)
+    static function wcpdf_custom_mm_page_size($paper_format, $template_type)
     {
         if (get_option("logistra-robots-picklist-active") === "yes") {
             // change the values below
@@ -120,7 +120,7 @@ class Logistra_Robots_Admin
     }
 
 
-    function wpo_wcpdf_custom_styles($document_type, $document)
+    static function wpo_wcpdf_custom_styles($document_type, $document)
     {
         if (get_option("logistra-robots-picklist-active") === "yes") {
 ?>

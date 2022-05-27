@@ -49,6 +49,39 @@ Features
 
 == Changelog ==
 
+= 4.9.10 =
+* FIX Weight calculation for logistra robots shipping method to be more compatible with 3pt plugins.
+
+= 4.9.9 =
+* FIX Certain invalid response from transporter when estimating freight would set cost to 0. Should now not happen if shipping has required estimation cost.
+
+= 4.9.8 =
+* FIX Could not add new card.
+
+= 4.9.7-beta =
+* FIX Parsing error when etimating freight: operand types: string + string
+
+= 4.9.6-beta =
+* FIX Remove duplicate warning labels.
+
+= 4.9.5-beta =
+* FIX Stricter product description trim for DHL Electronic invoice
+
+= 4.9.5 =
+* FIX Static call on picklist print.
+
+= 4.9.4 =
+* NEW Toggle freight method availability if one product has that class.
+
+= 4.9.3 =
+* FIX Fix where override window would close when choosing certain freight product.
+
+= 4.9.2 =
+* FIX Add logging to how freight method is choosen.
+
+= 4.9.1 =
+* FIX Set test sites bug.
+
 = 4.9.0 =
 * NEW Book DHL pickups from override delivery.
 * FIX Problem parsing services in some different PHP enviorments. 

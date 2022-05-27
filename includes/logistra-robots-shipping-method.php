@@ -77,6 +77,7 @@ function logistra_robots_shipping_method_init()
                 $this->coupon_free_freight        = $this->get_option('coupon_free_freight');
                 $this->exclude_classes        = $this->get_option('exclude_classes');
                 $this->require_classes        = $this->get_option('require_classes');
+                $this->some_classes        = $this->get_option('some_classes');
 
                 // Save settings in admin if you have any defined
                 add_action('woocommerce_update_options_shipping_' . $this->id, array($this, 'process_admin_options'));
@@ -119,6 +120,9 @@ function logistra_robots_shipping_method_init()
                 }
 
                 $product_factory = new WC_Product_Factory();
+                if ($this->some_classes) {
+                    $valid = false;
+                }
                 foreach ($package['contents'] as $product) {
                     if ($this->exclude_classes) {
                         $_product = $product_factory->get_product($product['product_id']);
@@ -136,6 +140,13 @@ function logistra_robots_shipping_method_init()
                             $valid = false;
                         } else if (!in_array($shipping_class_id, $this->require_classes)) {
                             $valid = false;
+                        }
+                    }
+                    if ($this->some_classes) {
+                        $_product = $product_factory->get_product($product['product_id']);
+                        $shipping_class_id = $_product->get_shipping_class_id();
+                        if (!empty($shipping_class_id) && in_array($shipping_class_id, $this->some_classes)) {
+                            $valid = true;
                         }
                     }
                 }
@@ -295,11 +306,18 @@ function logistra_robots_shipping_method_init()
                             if ($this->debug === "yes") {
                                 $logger->info("Freight cost RESPONSE: " . wc_print_r($estimated_costs, true), $context);
                             };
+
                             if (!array_key_exists("net-amount", $estimated_costs)) {
                                 if ($this->estimate_freight_cost_required === "yes") {
                                     $valid = false;
                                 }
                                 throw new Exception("Not valid respons from Logistra when estimating freight cost");
+                            }
+                            if (!is_numeric($estimated_costs["net-amount"]) || $estimated_costs["net-amount"] <= 0) {
+                                if ($this->estimate_freight_cost_required === "yes") {
+                                    $valid = false;
+                                }
+                                throw new Exception("Not valid respons from Logistra when estimating freight cost, cost was <= 0 or not a number");
                             }
                             $estimated_cost = intval($estimated_costs["net-amount"]);
                             $estimated_cost = $this->estimate_freight_cost_fixed + $estimated_cost;
@@ -406,30 +424,8 @@ function logistra_robots_shipping_method_init()
 
             public function get_package_weight($package = array())
             {
-                $weight    = 0;
-                $_pf = new WC_Product_Factory();
-
-                foreach ($package['contents'] as $item) {
-                    if ($item['product_id'] > 0) {
-                        $_product = $_pf->get_product($item['product_id']);
-                        if (!is_object($_product)) continue; // skip virtual products
-
-                        if (!$_product->is_virtual()) {
-                            $product_weight = $_product->get_weight();
-
-                            if ($product_weight) {
-                                $weight += $_product->get_weight() * $item['quantity'];
-                            }
-                        }
-                    }
-                }
-                // $weight_unit = get_option('woocommerce_weight_unit');
-                // if ($weight_unit !== "kg") {
-                //     $weight = wc_get_weight($weight, "kg", $weight_unit);
-                // }
-                if ($weight > 0)
-                    return round($weight, 3, PHP_ROUND_HALF_DOWN);
-                return 0;
+                $weight =  round(WC()->cart->get_cart_contents_weight(), 3, PHP_ROUND_HALF_DOWN);
+                return $weight;
             }
 
             public function get_package_volume($package = array())
@@ -513,7 +509,16 @@ function logistra_robots_shipping_method_init()
                     'require_classes' => array(
                         'title'                 => __('Påkrev fraktklasser', 'logistra-robots'),
                         'type'                  => 'multiselect',
-                        'description'           => __('Hvis du velger klasser her vil fraktmetoden kun bli synlig dersom alle produktene i handlekurven har en av disse klassene. For å fjerne markering, hold inne CTRL (Windows/Linux) / Command (MacOS) og klikk med musen.', 'logistra-robots'),
+                        'description'           => __('Hvis du velger klasser her vil fraktmetoden kun bli synlig dersom ALLE produktene i handlekurven har en av disse klassene. For å fjerne markering, hold inne CTRL (Windows/Linux) / Command (MacOS) og klikk med musen.', 'logistra-robots'),
+                        'class'                 => 'wc-enhanced-select',
+                        'default'               => [],
+                        'options'               => $shipping_classes_options,
+                        'desc_tip'              => true
+                    ),
+                    'some_classes' => array(
+                        'title'                 => __('Noen fraktklasser', 'logistra-robots'),
+                        'type'                  => 'multiselect',
+                        'description'           => __('Hvis du velger klasser her vil fraktmetoden kun bli synlig dersom en av produktene i handlekurven har denne klassen. For å fjerne markering, hold inne CTRL (Windows/Linux) / Command (MacOS) og klikk med musen.', 'logistra-robots'),
                         'class'                 => 'wc-enhanced-select',
                         'default'               => [],
                         'options'               => $shipping_classes_options,

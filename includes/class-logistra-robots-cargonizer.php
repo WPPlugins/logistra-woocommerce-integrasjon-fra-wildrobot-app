@@ -42,7 +42,7 @@ class Logistra_Robots_Cargonizer
         $xml = simplexml_load_string($responseBody);
         $json = json_encode($xml);
         $data = json_decode($json, TRUE);
-        set_transient("logistra-robots-freightcost-estimate-" + $hash, $data, 7 * DAY_IN_SECONDS);
+        set_transient("logistra-robots-freightcost-estimate-" . $hash, $data, 7 * DAY_IN_SECONDS);
         return $data;
     }
 
