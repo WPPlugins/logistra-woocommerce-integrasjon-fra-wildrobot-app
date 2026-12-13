@@ -19,13 +19,13 @@
  * For more information, see the following discussion:
  * https://github.com/tommcfarlin/WordPress-Plugin-Boilerplate/pull/123#issuecomment-28541913
  *
- * @link       https://wildrobot.app/logistra
+ * @link       https://wildrobot.app/wildrobot-logistra-cargonizer-woocommerce-integrasjon/
  * @since      1.0.0
  *
- * @package    Logistra_Robots
+ * @package    Wildrobot_Logistra
  */
 
 // If uninstall not called from WordPress, then exit.
-if (!defined('WP_UNINSTALL_PLUGIN')) {
+if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 	exit;
 }
